@@ -13,12 +13,40 @@ create policy "Public can read site state"
   on public.site_state
   for select
   to anon, authenticated
-  using (true);
+  using (id = 'main');
 
 drop policy if exists "Anonymous CMS can publish site state" on public.site_state;
-create policy "Anonymous CMS can publish site state"
+drop policy if exists "Admins can insert site state" on public.site_state;
+drop policy if exists "Admins can update site state" on public.site_state;
+drop policy if exists "Admins can delete site state" on public.site_state;
+
+create policy "Admins can insert site state"
   on public.site_state
-  for all
-  to anon, authenticated
-  using (true)
-  with check (true);
+  for insert
+  to authenticated
+  with check (
+    id = 'main'
+    and (auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+  );
+
+create policy "Admins can update site state"
+  on public.site_state
+  for update
+  to authenticated
+  using (
+    id = 'main'
+    and (auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+  )
+  with check (
+    id = 'main'
+    and (auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+  );
+
+create policy "Admins can delete site state"
+  on public.site_state
+  for delete
+  to authenticated
+  using (
+    id = 'main'
+    and (auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+  );

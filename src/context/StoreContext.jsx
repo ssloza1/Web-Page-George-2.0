@@ -3,18 +3,42 @@ import { createClient } from '@supabase/supabase-js';
 
 const StoreContext = createContext();
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL?.trim();
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
-const supabase = SUPABASE_URL && SUPABASE_ANON_KEY
-  ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-  : null;
-
 const getErrorDetails = (error) => [
   error?.message,
   error?.code && `código: ${error.code}`,
   error?.details && `detalles: ${error.details}`,
   error?.hint && `ayuda: ${error.hint}`,
 ].filter(Boolean).join(' | ') || 'Error desconocido';
+
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL?.trim();
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
+const hasSupabaseConfig = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+let supabase = null;
+let supabaseConfigurationError = '';
+
+if ((SUPABASE_URL || SUPABASE_ANON_KEY) && !hasSupabaseConfig) {
+  supabaseConfigurationError = 'Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY; ambas variables son necesarias.';
+} else if (hasSupabaseConfig) {
+  try {
+    supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  } catch (error) {
+    supabaseConfigurationError = `No se pudo inicializar Supabase. Diagnóstico: ${getErrorDetails(error)}`;
+    console.error(supabaseConfigurationError, error);
+  }
+}
+
+const readLocalState = (key, fallback, isValid) => {
+  try {
+    const saved = window.localStorage.getItem(key);
+    if (saved === null) return fallback;
+    const value = JSON.parse(saved);
+    if (!isValid(value)) throw new TypeError(`El contenido de ${key} no tiene el formato esperado.`);
+    return value;
+  } catch (error) {
+    console.error(`No se pudo leer ${key} de localStorage; se usarán los valores predeterminados.`, error);
+    return fallback;
+  }
+};
 
 // ─── Categorías por defecto ─────────────────────────────────────────────────
 const DEFAULT_CATEGORIES = [
@@ -116,16 +140,18 @@ const DEFAULT_STORE_CONFIG = {
 
 export const StoreProvider = ({ children }) => {
   const [isAdminAuth, setIsAdminAuth] = useState(false);
-  const [cloudStatus, setCloudStatus] = useState(supabase ? 'checking' : 'local');
+  const [cloudStatus, setCloudStatus] = useState(
+    supabase ? 'checking' : supabaseConfigurationError ? 'error' : 'local'
+  );
   const [hasLoadedCloudData, setHasLoadedCloudData] = useState(false);
   const [publishStatus, setPublishStatus] = useState('');
-  const [publishError, setPublishError] = useState('');
-  const [isCloudConfigured] = useState(Boolean(supabase));
+  const [publishError, setPublishError] = useState(supabaseConfigurationError);
+  const [isCloudConfigured] = useState(hasSupabaseConfig);
   const saveQueue = useRef(Promise.resolve());
 
   const loginAdmin = async (email, password) => {
     if (!supabase) {
-      throw new Error('Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY para iniciar sesión como administrador.');
+      throw new Error(supabaseConfigurationError || 'Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY para iniciar sesión como administrador.');
     }
 
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -152,25 +178,13 @@ export const StoreProvider = ({ children }) => {
   };
 
   // ─── Datos del store ─────────────────────────────────────────────────────
-  const [categories, setCategories] = useState(() => {
-    const saved = localStorage.getItem('gv_categories');
-    return saved ? JSON.parse(saved) : DEFAULT_CATEGORIES;
-  });
-
-  const [products, setProducts] = useState(() => {
-    const saved = localStorage.getItem('gv_products');
-    return saved ? JSON.parse(saved) : DEFAULT_PRODUCTS;
-  });
-
-  const [config, setConfig] = useState(() => {
-    const saved = localStorage.getItem('gv_config');
-    return saved ? JSON.parse(saved) : DEFAULT_STORE_CONFIG;
-  });
-
-  const [cart, setCart] = useState(() => {
-    const saved = localStorage.getItem('gv_cart');
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [categories, setCategories] = useState(() => readLocalState('gv_categories', DEFAULT_CATEGORIES, Array.isArray));
+  const [products, setProducts] = useState(() => readLocalState('gv_products', DEFAULT_PRODUCTS, Array.isArray));
+  const [config, setConfig] = useState(() => ({
+    ...DEFAULT_STORE_CONFIG,
+    ...readLocalState('gv_config', {}, (value) => value && typeof value === 'object' && !Array.isArray(value)),
+  }));
+  const [cart, setCart] = useState(() => readLocalState('gv_cart', [], Array.isArray));
   const currentSnapshot = useRef({ categories, products, config });
 
   const [isAdminOpen, setIsAdminOpen] = useState(false);
@@ -201,8 +215,9 @@ export const StoreProvider = ({ children }) => {
 
   const refreshCloudState = async () => {
     if (!supabase) {
-      setCloudStatus('local');
+      setCloudStatus(supabaseConfigurationError ? 'error' : 'local');
       setHasLoadedCloudData(false);
+      if (supabaseConfigurationError) setPublishError(supabaseConfigurationError);
       return;
     }
 
