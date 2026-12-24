@@ -197,10 +197,12 @@ export const AdminCMSDrawer = () => {
         image: prodForm.image || '/assets/george_223_chica_diamonds.jpg',
         badge: prodForm.badge, tag: prodForm.tag,
       };
-      const nextProducts = editingId
-        ? products.map((product) => product.id === editingId ? { ...product, ...payload } : product)
-        : [{ ...payload, id: `prod-${Date.now()}`, specs: ['Alta Calidad'] }, ...products];
-      const saved = await publishChanges({ products: nextProducts }, editingId ? 'Producto actualizado.' : 'Producto agregado.');
+      const newProductId = `prod-${Date.now()}`;
+      const saved = await publishChanges((current) => ({
+        products: editingId
+          ? current.products.map((product) => product.id === editingId ? { ...product, ...payload } : product)
+          : [{ ...payload, id: newProductId, specs: ['Alta Calidad'] }, ...current.products],
+      }), editingId ? 'Producto actualizado.' : 'Producto agregado.');
       if (saved) handleCancelEdit();
     } catch (error) {
       setPublishError(error?.message || 'No se pudo guardar el producto.');
@@ -304,7 +306,11 @@ export const AdminCMSDrawer = () => {
                     {cloudStatus === 'error' && 'Error de conexión o permisos en Supabase. Los cambios no se guardan en la nube.'}
                   </div>
                   {publishStatus && (
-                    <div className="rounded-lg border border-[#00FF88]/30 bg-[#00FF88]/10 px-3 py-2 text-[11px] font-mono text-[#00FF88]">
+                    <div className={`rounded-lg border px-3 py-2 text-[11px] font-mono ${
+                      publishStatus.includes('Guardando')
+                        ? 'border-amber-400/30 bg-amber-400/10 text-amber-300'
+                        : 'border-[#00FF88]/30 bg-[#00FF88]/10 text-[#00FF88]'
+                    }`}>
                       {publishStatus}
                     </div>
                   )}
@@ -505,7 +511,9 @@ export const AdminCMSDrawer = () => {
                     e.preventDefault();
                     setPublishError('');
                     try {
-                      await publishChanges({ config: { ...config, ...textForm } }, 'Portada guardada.');
+                      await publishChanges((current) => ({
+                        config: { ...current.config, ...textForm },
+                      }), 'Portada guardada.');
                     } catch (error) {
                       setPublishError(error?.message || 'No se pudo guardar la portada.');
                     }
@@ -577,7 +585,9 @@ export const AdminCMSDrawer = () => {
                     e.preventDefault();
                     setPublishError('');
                     try {
-                      await publishChanges({ config: { ...config, ...aboutForm } }, 'Sección Sobre Nosotros guardada.');
+                      await publishChanges((current) => ({
+                        config: { ...current.config, ...aboutForm },
+                      }), 'Sección Sobre Nosotros guardada.');
                     } catch (error) {
                       setPublishError(error?.message || 'No se pudo guardar Sobre Nosotros.');
                     }
@@ -623,7 +633,9 @@ export const AdminCMSDrawer = () => {
                     e.preventDefault();
                     setPublishError('');
                     try {
-                      await publishChanges({ config: { ...config, ...contactForm } }, 'Información de contacto guardada.');
+                      await publishChanges((current) => ({
+                        config: { ...current.config, ...contactForm },
+                      }), 'Información de contacto guardada.');
                     } catch (error) {
                       setPublishError(error?.message || 'No se pudo guardar el contacto.');
                     }

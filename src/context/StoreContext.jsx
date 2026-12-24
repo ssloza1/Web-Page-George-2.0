@@ -171,22 +171,32 @@ export const StoreProvider = ({ children }) => {
     const saved = localStorage.getItem('gv_cart');
     return saved ? JSON.parse(saved) : [];
   });
+  const currentSnapshot = useRef({ categories, products, config });
 
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
 
   const applyPublishedState = (published) => {
     if (!published) return;
-    if (Array.isArray(published.categories)) setCategories(published.categories);
-    if (Array.isArray(published.products)) setProducts(published.products);
+    const snapshot = { ...currentSnapshot.current };
+    if (Array.isArray(published.categories)) {
+      snapshot.categories = published.categories;
+      setCategories(published.categories);
+    }
+    if (Array.isArray(published.products)) {
+      snapshot.products = published.products;
+      setProducts(published.products);
+    }
     if (published.config && typeof published.config === 'object') {
       const incoming = published.config;
       const normalized = { ...DEFAULT_STORE_CONFIG, ...incoming };
       if (!incoming.heroVideoUrl || incoming.heroVideoUrl.includes('entregando-cremas.mp4')) {
         normalized.heroVideoUrl = '/assets/prductoentregado.mp4';
       }
+      snapshot.config = normalized;
       setConfig(normalized);
     }
+    currentSnapshot.current = snapshot;
   };
 
   const refreshCloudState = async () => {
@@ -223,10 +233,21 @@ export const StoreProvider = ({ children }) => {
     if (!supabase) return undefined;
 
     refreshCloudState();
+    const channel = supabase
+      .channel('site_state_live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'site_state', filter: 'id=eq.main' }, (payload) => {
+        if (payload.new) {
+          applyPublishedState(payload.new);
+          setCloudStatus('loaded');
+          setHasLoadedCloudData(true);
+        }
+      })
+      .subscribe();
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
       setIsAdminAuth(session?.user?.app_metadata?.role === 'admin');
     });
     return () => {
+      supabase.removeChannel(channel);
       authListener.subscription.unsubscribe();
     };
   }, []);
@@ -250,18 +271,20 @@ export const StoreProvider = ({ children }) => {
 
   const publishChanges = async (nextState, successMessage = 'Cambios guardados correctamente.') => {
     const save = async () => {
-      const snapshot = {
-        categories: nextState?.categories ?? categories,
-        products: nextState?.products ?? products,
-        config: nextState?.config ?? config,
-      };
       setPublishError('');
 
       try {
+        const changes = typeof nextState === 'function'
+          ? nextState(currentSnapshot.current)
+          : nextState || {};
+        if (!changes) return false;
+        const snapshot = { ...currentSnapshot.current, ...changes };
+
         if (!supabase) {
           localStorage.setItem('gv_categories', JSON.stringify(snapshot.categories));
           localStorage.setItem('gv_products', JSON.stringify(snapshot.products));
           localStorage.setItem('gv_config', JSON.stringify(snapshot.config));
+          currentSnapshot.current = snapshot;
           setCategories(snapshot.categories);
           setProducts(snapshot.products);
           setConfig(snapshot.config);
@@ -292,6 +315,7 @@ export const StoreProvider = ({ children }) => {
         if (error) throw error;
         if (!data) throw new Error('Supabase no confirmó el registro guardado.');
 
+        currentSnapshot.current = snapshot;
         setCategories(snapshot.categories);
         setProducts(snapshot.products);
         setConfig(snapshot.config);
@@ -317,13 +341,20 @@ export const StoreProvider = ({ children }) => {
   const addCategory = async (name) => {
     if (!name.trim()) return false;
     const id = name.toLowerCase().replace(/\s+/g, '-').replace(/[^\w-]/g, '');
-    if (categories.some((c) => c.id === id)) { showToast('Esa categoría ya existe'); return false; }
-    return publishChanges({ categories: [...categories, { id, name }] }, `Categoría "${name}" guardada.`);
+    return publishChanges((current) => {
+      if (current.categories.some((category) => category.id === id)) {
+        showToast('Esa categoría ya existe');
+        return null;
+      }
+      return { categories: [...current.categories, { id, name }] };
+    }, `Categoría "${name}" guardada.`);
   };
 
   const deleteCategory = async (id) => {
     if (id === 'todos' || id === 'cremas') { showToast('No puedes eliminar las categorías esenciales'); return false; }
-    return publishChanges({ categories: categories.filter((c) => c.id !== id) }, 'Categoría eliminada.');
+    return publishChanges((current) => ({
+      categories: current.categories.filter((category) => category.id !== id),
+    }), 'Categoría eliminada.');
   };
 
   // ─── Productos ───────────────────────────────────────────────────────────
@@ -335,15 +366,21 @@ export const StoreProvider = ({ children }) => {
       discount: prodData.discount !== '' && prodData.discount !== null ? parseFloat(prodData.discount) : null,
       specs: prodData.specs || ['Alta Calidad'],
     };
-    return publishChanges({ products: [newProd, ...products] }, `Producto "${newProd.name}" guardado.`);
+    return publishChanges((current) => ({
+      products: [newProd, ...current.products],
+    }), `Producto "${newProd.name}" guardado.`);
   };
 
   const updateProduct = async (id, updatedData) => {
-    return publishChanges({ products: products.map((p) => (p.id === id ? { ...p, ...updatedData } : p)) }, 'Producto actualizado.');
+    return publishChanges((current) => ({
+      products: current.products.map((product) => (product.id === id ? { ...product, ...updatedData } : product)),
+    }), 'Producto actualizado.');
   };
 
   const deleteProduct = async (id) => {
-    return publishChanges({ products: products.filter((p) => p.id !== id) }, 'Producto eliminado.');
+    return publishChanges((current) => ({
+      products: current.products.filter((product) => product.id !== id),
+    }), 'Producto eliminado.');
   };
 
   // ─── Carrito ─────────────────────────────────────────────────────────────
@@ -367,7 +404,7 @@ export const StoreProvider = ({ children }) => {
 
   // ─── Configuración general ───────────────────────────────────────────────
   const updateConfig = async (newConfig) => {
-    return publishChanges({ config: { ...config, ...newConfig } });
+    return publishChanges((current) => ({ config: { ...current.config, ...newConfig } }));
   };
 
   const exportJSON = () => {
@@ -381,11 +418,11 @@ export const StoreProvider = ({ children }) => {
     showToast('Respaldo JSON descargado');
   };
 
-  const resetToDefaults = async () => publishChanges({
+  const resetToDefaults = async () => publishChanges(() => ({
     categories: DEFAULT_CATEGORIES,
     products: DEFAULT_PRODUCTS,
     config: DEFAULT_STORE_CONFIG,
-  }, 'Valores predeterminados guardados.');
+  }), 'Valores predeterminados guardados.');
 
   const totalCartCount = cart.reduce((acc, item) => acc + (item.quantity || 1), 0);
   const totalCartPrice = cart.reduce((acc, item) => acc + (item.price || 0) * (item.quantity || 1), 0);

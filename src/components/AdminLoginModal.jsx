@@ -4,7 +4,7 @@ import { X, Lock, Eye, EyeOff, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 
 export const AdminLoginModal = ({ isOpen, onClose }) => {
-  const { loginAdmin, showToast } = useStore();
+  const { loginAdmin, showToast, isCloudConfigured, cloudStatus, publishError } = useStore();
   const [user, setUser] = useState('');
   const [pass, setPass] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -99,6 +99,24 @@ export const AdminLoginModal = ({ isOpen, onClose }) => {
                 <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-400">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                   <span>{error}</span>
+                </div>
+              )}
+
+              {!isCloudConfigured ? (
+                <div className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[11px] font-mono text-amber-300">
+                  Modo local: faltan las variables de Supabase; el acceso administrador no está disponible.
+                </div>
+              ) : cloudStatus === 'checking' ? (
+                <div className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[11px] font-mono text-amber-300">
+                  Verificando conexión con Supabase…
+                </div>
+              ) : cloudStatus === 'error' ? (
+                <div className="rounded-lg border border-red-500/50 bg-red-500/15 px-3 py-2 text-[11px] font-mono text-red-300 break-words">
+                  {publishError || 'No se pudo conectar con Supabase.'}
+                </div>
+              ) : (
+                <div className="rounded-lg border border-[#00FF88]/30 bg-[#00FF88]/10 px-3 py-2 text-[11px] font-mono text-[#00FF88]">
+                  Conexión con Supabase activa; usa el correo de una cuenta administradora.
                 </div>
               )}
 
