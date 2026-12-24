@@ -30,7 +30,7 @@ export const AdminCMSDrawer = () => {
     addCategory, deleteCategory,
     addProduct, updateProduct, deleteProduct,
     updateConfig, exportJSON, resetToDefaults, showToast,
-    publishChanges, publishStatus, publishError, setPublishError, isCloudConfigured,
+    publishChanges, cloudStatus, refreshCloudState, publishStatus, publishError, setPublishError, isCloudConfigured,
   } = useStore();
 
   const [activeTab, setActiveTab] = useState('products');
@@ -200,9 +200,8 @@ export const AdminCMSDrawer = () => {
       const nextProducts = editingId
         ? products.map((product) => product.id === editingId ? { ...product, ...payload } : product)
         : [{ ...payload, id: `prod-${Date.now()}`, specs: ['Alta Calidad'] }, ...products];
-      editingId ? updateProduct(editingId, payload) : addProduct(payload);
-      await publishChanges({ products: nextProducts });
-      handleCancelEdit();
+      const saved = await publishChanges({ products: nextProducts }, editingId ? 'Producto actualizado.' : 'Producto agregado.');
+      if (saved) handleCancelEdit();
     } catch (error) {
       setPublishError(error?.message || 'No se pudo guardar el producto.');
     }
@@ -290,25 +289,37 @@ export const AdminCMSDrawer = () => {
 
               {/* Contenido con scroll */}
               <div className="flex-1 overflow-y-auto p-5 space-y-5">
-                {(!isCloudConfigured || publishStatus || publishError) && (
-                  <div className="space-y-2">
-                    {!isCloudConfigured && (
-                      <div className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[11px] font-mono text-amber-300">
-                        Modo Local activo (conecta Supabase para sincronizar entre dispositivos)
-                      </div>
-                    )}
-                    {publishStatus && (
-                      <div className="rounded-lg border border-[#00FF88]/30 bg-[#00FF88]/10 px-3 py-2 text-[11px] font-mono text-[#00FF88]">
-                        {publishStatus}
-                      </div>
-                    )}
-                    {publishError && (
-                      <div className="rounded-lg border border-red-500/50 bg-red-500/15 px-3 py-2 text-[11px] font-mono text-red-300">
-                        {publishError}
-                      </div>
-                    )}
+                <div className="space-y-2" aria-live="polite">
+                  <div className={`rounded-lg border px-3 py-2 text-[11px] font-mono ${
+                    cloudStatus === 'error'
+                      ? 'border-red-500/50 bg-red-500/15 text-red-300'
+                      : cloudStatus === 'local' || cloudStatus === 'empty'
+                        ? 'border-amber-400/30 bg-amber-400/10 text-amber-300'
+                        : 'border-[#00FF88]/30 bg-[#00FF88]/10 text-[#00FF88]'
+                  }`}>
+                    {cloudStatus === 'checking' && 'Verificando conexión con Supabase…'}
+                    {cloudStatus === 'loaded' && 'Conectado: los datos publicados se cargaron desde Supabase.'}
+                    {cloudStatus === 'empty' && 'Conectado a Supabase, pero no existe aún el registro principal; se muestran valores locales/predeterminados.'}
+                    {cloudStatus === 'local' && 'Modo local: los cambios sólo se guardan en este dispositivo; no se sincronizan.'}
+                    {cloudStatus === 'error' && 'Error de conexión o permisos en Supabase. Los cambios no se guardan en la nube.'}
                   </div>
-                )}
+                  {publishStatus && (
+                    <div className="rounded-lg border border-[#00FF88]/30 bg-[#00FF88]/10 px-3 py-2 text-[11px] font-mono text-[#00FF88]">
+                      {publishStatus}
+                    </div>
+                  )}
+                  {publishError && (
+                    <div className="rounded-lg border border-red-500/50 bg-red-500/15 px-3 py-2 text-[11px] font-mono text-red-300 break-words">
+                      {publishError}
+                    </div>
+                  )}
+                  {isCloudConfigured && (
+                    <button type="button" onClick={refreshCloudState}
+                      className="text-[10px] font-mono text-slate-400 underline hover:text-white">
+                      Verificar / recargar desde Supabase
+                    </button>
+                  )}
+                </div>
 
                 {/* ══ TAB 1: PRODUCTOS ══ */}
                 {activeTab === 'products' && (
@@ -459,7 +470,10 @@ export const AdminCMSDrawer = () => {
                         <input type="text" value={newCatName} onChange={(e) => setNewCatName(e.target.value)}
                           placeholder="Ej. Perfumes, Relojes..."
                           className="flex-1 px-3 py-2 rounded-lg bg-[#0A0D0C] border border-white/15 text-xs text-white focus:border-[#00FF88] outline-none" />
-                        <button type="button" onClick={() => { addCategory(newCatName); setNewCatName(''); }}
+                        <button type="button" onClick={async () => {
+                          const saved = await addCategory(newCatName);
+                          if (saved) setNewCatName('');
+                        }}
                           className="px-4 py-2 rounded-lg bg-[#107C41] hover:bg-[#00A859] text-white text-xs font-montserrat font-bold uppercase transition-all">
                           Crear
                         </button>
@@ -491,8 +505,7 @@ export const AdminCMSDrawer = () => {
                     e.preventDefault();
                     setPublishError('');
                     try {
-                      updateConfig(textForm);
-                      await publishChanges({ config: { ...config, ...textForm } });
+                      await publishChanges({ config: { ...config, ...textForm } }, 'Portada guardada.');
                     } catch (error) {
                       setPublishError(error?.message || 'No se pudo guardar la portada.');
                     }
@@ -564,8 +577,7 @@ export const AdminCMSDrawer = () => {
                     e.preventDefault();
                     setPublishError('');
                     try {
-                      updateConfig(aboutForm);
-                      await publishChanges({ config: { ...config, ...aboutForm } });
+                      await publishChanges({ config: { ...config, ...aboutForm } }, 'Sección Sobre Nosotros guardada.');
                     } catch (error) {
                       setPublishError(error?.message || 'No se pudo guardar Sobre Nosotros.');
                     }
@@ -611,8 +623,7 @@ export const AdminCMSDrawer = () => {
                     e.preventDefault();
                     setPublishError('');
                     try {
-                      updateConfig(contactForm);
-                      await publishChanges({ config: { ...config, ...contactForm } });
+                      await publishChanges({ config: { ...config, ...contactForm } }, 'Información de contacto guardada.');
                     } catch (error) {
                       setPublishError(error?.message || 'No se pudo guardar el contacto.');
                     }

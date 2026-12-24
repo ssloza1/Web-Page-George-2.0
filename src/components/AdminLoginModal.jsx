@@ -11,21 +11,21 @@ export const AdminLoginModal = ({ isOpen, onClose }) => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
-    setTimeout(() => {
-      const ok = loginAdmin(user.trim(), pass);
+    try {
+      await loginAdmin(user.trim(), pass);
+      showToast('Sesión de administrador iniciada.');
+      setUser('');
+      setPass('');
+      onClose();
+    } catch (loginError) {
+      setError(loginError?.message || 'No se pudo iniciar sesión.');
+    } finally {
       setLoading(false);
-      if (ok) {
-        showToast('✓ Sesión iniciada — Modo Edición activo');
-        setUser(''); setPass('');
-        onClose();
-      } else {
-        setError('Credenciales incorrectas. Verifica usuario y contraseña.');
-      }
-    }, 600);
+    }
   };
 
   return (
@@ -61,14 +61,14 @@ export const AdminLoginModal = ({ isOpen, onClose }) => {
             {/* Form */}
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               <div>
-                <label className="text-[11px] font-mono text-[#94A3B8] block mb-1.5">USUARIO</label>
+                <label className="text-[11px] font-mono text-[#94A3B8] block mb-1.5">CORREO ELECTRÓNICO</label>
                 <input
-                  type="text"
+                  type="email"
                   autoComplete="username"
                   value={user}
                   onChange={(e) => setUser(e.target.value)}
                   required
-                  placeholder="admin_george"
+                  placeholder="admin@tudominio.com"
                   className="w-full px-4 py-2.5 rounded-xl bg-[#121715] border border-white/15 text-sm text-white placeholder-slate-600 focus:border-[#00FF88] focus:outline-none transition-colors"
                 />
               </div>

@@ -1,19 +1,20 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { createClient } from '@supabase/supabase-js';
 
-// ═══════════════════════════════════════════════════════════════════════════
-//  CREDENCIALES DE ADMINISTRADOR — Cambiar aquí directamente
-// ═══════════════════════════════════════════════════════════════════════════
-export const ADMIN_USER = 'admin_george';
-export const ADMIN_PASS = 'Esmeralda2026*';
-
 const StoreContext = createContext();
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://qdwirqwxuqoeyzwilcrt.supabase.co';
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFkd2lycXd4dXFvZXl6d2lsY3J0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0NDQ4NTIsImV4cCI6MjExMTAyMDg1Mn0.QqSjQ5fh2i7rILN-JiuEquCs0Z87ej_QcBDw1uzznSs';
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL?.trim();
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
 const supabase = SUPABASE_URL && SUPABASE_ANON_KEY
   ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
+
+const getErrorDetails = (error) => [
+  error?.message,
+  error?.code && `código: ${error.code}`,
+  error?.details && `detalles: ${error.details}`,
+  error?.hint && `ayuda: ${error.hint}`,
+].filter(Boolean).join(' | ') || 'Error desconocido';
 
 // ─── Categorías por defecto ─────────────────────────────────────────────────
 const DEFAULT_CATEGORIES = [
@@ -114,23 +115,38 @@ const DEFAULT_STORE_CONFIG = {
 };
 
 export const StoreProvider = ({ children }) => {
-  // ─── Estado de autenticación de administrador ───────────────────────────
-  const [isAdminAuth, setIsAdminAuth] = useState(() => {
-    return sessionStorage.getItem('gv_admin_auth') === 'true';
-  });
+  const [isAdminAuth, setIsAdminAuth] = useState(false);
+  const [cloudStatus, setCloudStatus] = useState(supabase ? 'checking' : 'local');
+  const [hasLoadedCloudData, setHasLoadedCloudData] = useState(false);
+  const [publishStatus, setPublishStatus] = useState('');
+  const [publishError, setPublishError] = useState('');
+  const [isCloudConfigured] = useState(Boolean(supabase));
+  const saveQueue = useRef(Promise.resolve());
 
-  const loginAdmin = (user, pass) => {
-    if (user === ADMIN_USER && pass === ADMIN_PASS) {
-      setIsAdminAuth(true);
-      sessionStorage.setItem('gv_admin_auth', 'true');
-      return true;
+  const loginAdmin = async (email, password) => {
+    if (!supabase) {
+      throw new Error('Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY para iniciar sesión como administrador.');
     }
-    return false;
+
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) throw new Error(`No se pudo iniciar sesión: ${getErrorDetails(error)}`);
+    if (data.user?.app_metadata?.role !== 'admin') {
+      await supabase.auth.signOut();
+      throw new Error('La cuenta inició sesión, pero no tiene el rol de administrador asignado en Supabase.');
+    }
+    setIsAdminAuth(true);
+    return true;
   };
 
-  const logoutAdmin = () => {
+  const logoutAdmin = async () => {
+    if (supabase) {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        setPublishError(`No se pudo cerrar sesión: ${getErrorDetails(error)}`);
+        return;
+      }
+    }
     setIsAdminAuth(false);
-    sessionStorage.removeItem('gv_admin_auth');
     setIsAdminOpen(false);
     showToast('Sesión cerrada — Modo Espectador activo');
   };
@@ -158,9 +174,6 @@ export const StoreProvider = ({ children }) => {
 
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
-  const [publishStatus, setPublishStatus] = useState('');
-  const [publishError, setPublishError] = useState('');
-  const [isCloudConfigured, setIsCloudConfigured] = useState(Boolean(supabase));
 
   const applyPublishedState = (published) => {
     if (!published) return;
@@ -168,54 +181,53 @@ export const StoreProvider = ({ children }) => {
     if (Array.isArray(published.products)) setProducts(published.products);
     if (published.config && typeof published.config === 'object') {
       const incoming = published.config;
-      const normalized = {
-        ...DEFAULT_STORE_CONFIG,
-        ...incoming,
-      };
+      const normalized = { ...DEFAULT_STORE_CONFIG, ...incoming };
       if (!incoming.heroVideoUrl || incoming.heroVideoUrl.includes('entregando-cremas.mp4')) {
         normalized.heroVideoUrl = '/assets/prductoentregado.mp4';
       }
-      setConfig((previous) => ({ ...DEFAULT_STORE_CONFIG, ...previous, ...normalized }));
+      setConfig(normalized);
+    }
+  };
+
+  const refreshCloudState = async () => {
+    if (!supabase) {
+      setCloudStatus('local');
+      setHasLoadedCloudData(false);
+      return;
+    }
+
+    setCloudStatus('checking');
+    setPublishError('');
+    try {
+      const { data, error } = await supabase
+        .from('site_state')
+        .select('categories, products, config')
+        .eq('id', 'main')
+        .maybeSingle();
+      if (error) throw error;
+      if (data) {
+        applyPublishedState(data);
+        setCloudStatus('loaded');
+      } else {
+        setCloudStatus('empty');
+      }
+      setHasLoadedCloudData(true);
+    } catch (error) {
+      setCloudStatus('error');
+      setHasLoadedCloudData(false);
+      setPublishError(`No se pudieron leer los datos de Supabase. Diagnóstico: ${getErrorDetails(error)}`);
     }
   };
 
   useEffect(() => {
     if (!supabase) return undefined;
 
-    let active = true;
-    const loadPublishedState = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('site_state')
-          .select('categories, products, config')
-          .eq('id', 'main')
-          .maybeSingle();
-        if (error) throw error;
-        if (active && data) applyPublishedState(data);
-      } catch (error) {
-        if (active) {
-          const details = error?.message || 'Error de conexion';
-          if (error?.code === 'PGRST205' || details.includes("public.site_state")) {
-            setPublishError('Supabase conectado, pero falta crear la tabla public.site_state. Ejecuta supabase-schema.sql en el editor SQL de Supabase.');
-          } else {
-            setPublishError(`No se pudo cargar la nube: ${details}`);
-          }
-        }
-      }
-    };
-
-    loadPublishedState();
-
-    const channel = supabase
-      .channel('site_state_live')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'site_state', filter: 'id=eq.main' }, (payload) => {
-        if (payload.new) applyPublishedState(payload.new);
-      })
-      .subscribe();
-
+    refreshCloudState();
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setIsAdminAuth(session?.user?.app_metadata?.role === 'admin');
+    });
     return () => {
-      active = false;
-      supabase.removeChannel(channel);
+      authListener.subscription.unsubscribe();
     };
   }, []);
 
@@ -236,23 +248,86 @@ export const StoreProvider = ({ children }) => {
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  // ─── Categorías ──────────────────────────────────────────────────────────
-  const addCategory = (name) => {
-    if (!name.trim()) return;
-    const id = name.toLowerCase().replace(/\s+/g, '-').replace(/[^\w-]/g, '');
-    if (categories.some((c) => c.id === id)) { showToast('Esa categoría ya existe'); return; }
-    setCategories([...categories, { id, name }]);
-    showToast(`Categoría "${name}" creada`);
+  const publishChanges = async (nextState, successMessage = 'Cambios guardados correctamente.') => {
+    const save = async () => {
+      const snapshot = {
+        categories: nextState?.categories ?? categories,
+        products: nextState?.products ?? products,
+        config: nextState?.config ?? config,
+      };
+      setPublishError('');
+
+      try {
+        if (!supabase) {
+          localStorage.setItem('gv_categories', JSON.stringify(snapshot.categories));
+          localStorage.setItem('gv_products', JSON.stringify(snapshot.products));
+          localStorage.setItem('gv_config', JSON.stringify(snapshot.config));
+          setCategories(snapshot.categories);
+          setProducts(snapshot.products);
+          setConfig(snapshot.config);
+          setCloudStatus('local');
+          setPublishStatus('Modo local: guardado sólo en este dispositivo.');
+          showToast('Modo local: cambios guardados sólo en este dispositivo.');
+          return true;
+        }
+
+        if (!isAdminAuth) throw new Error('Debes iniciar sesión con una cuenta administradora de Supabase.');
+        if (!hasLoadedCloudData || !['loaded', 'empty'].includes(cloudStatus)) {
+          throw new Error('No se guardó: primero debe cargarse correctamente el estado actual de Supabase.');
+        }
+
+        setPublishStatus('Guardando en Supabase…');
+        const { data: userData, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        if (userData.user?.app_metadata?.role !== 'admin') {
+          throw new Error('La sesión no tiene el rol administrador requerido.');
+        }
+
+        const payload = { id: 'main', ...snapshot, updated_at: new Date().toISOString() };
+        const { data, error } = await supabase
+          .from('site_state')
+          .upsert(payload, { onConflict: 'id' })
+          .select('id')
+          .single();
+        if (error) throw error;
+        if (!data) throw new Error('Supabase no confirmó el registro guardado.');
+
+        setCategories(snapshot.categories);
+        setProducts(snapshot.products);
+        setConfig(snapshot.config);
+        setCloudStatus('loaded');
+        setHasLoadedCloudData(true);
+        setPublishStatus('Cambios guardados correctamente en Supabase.');
+        showToast(successMessage);
+        return true;
+      } catch (error) {
+        const details = getErrorDetails(error);
+        setPublishStatus('');
+        setCloudStatus(supabase ? 'error' : 'local');
+        setPublishError(`${supabase ? 'Error de conexión, permisos o guardado en Supabase' : 'Error al guardar localmente'}. Diagnóstico: ${details}`);
+        return false;
+      }
+    };
+
+    saveQueue.current = saveQueue.current.then(save, save);
+    return saveQueue.current;
   };
 
-  const deleteCategory = (id) => {
-    if (id === 'todos' || id === 'cremas') { showToast('No puedes eliminar las categorías esenciales'); return; }
-    setCategories(categories.filter((c) => c.id !== id));
-    showToast('Categoría eliminada');
+  // ─── Categorías ──────────────────────────────────────────────────────────
+  const addCategory = async (name) => {
+    if (!name.trim()) return false;
+    const id = name.toLowerCase().replace(/\s+/g, '-').replace(/[^\w-]/g, '');
+    if (categories.some((c) => c.id === id)) { showToast('Esa categoría ya existe'); return false; }
+    return publishChanges({ categories: [...categories, { id, name }] }, `Categoría "${name}" guardada.`);
+  };
+
+  const deleteCategory = async (id) => {
+    if (id === 'todos' || id === 'cremas') { showToast('No puedes eliminar las categorías esenciales'); return false; }
+    return publishChanges({ categories: categories.filter((c) => c.id !== id) }, 'Categoría eliminada.');
   };
 
   // ─── Productos ───────────────────────────────────────────────────────────
-  const addProduct = (prodData) => {
+  const addProduct = async (prodData) => {
     const newProd = {
       ...prodData,
       id: `prod-${Date.now()}`,
@@ -260,18 +335,15 @@ export const StoreProvider = ({ children }) => {
       discount: prodData.discount !== '' && prodData.discount !== null ? parseFloat(prodData.discount) : null,
       specs: prodData.specs || ['Alta Calidad'],
     };
-    setProducts([newProd, ...products]);
-    showToast(`Producto "${newProd.name}" agregado`);
+    return publishChanges({ products: [newProd, ...products] }, `Producto "${newProd.name}" guardado.`);
   };
 
-  const updateProduct = (id, updatedData) => {
-    setProducts(products.map((p) => (p.id === id ? { ...p, ...updatedData } : p)));
-    showToast('Producto actualizado');
+  const updateProduct = async (id, updatedData) => {
+    return publishChanges({ products: products.map((p) => (p.id === id ? { ...p, ...updatedData } : p)) }, 'Producto actualizado.');
   };
 
-  const deleteProduct = (id) => {
-    setProducts(products.filter((p) => p.id !== id));
-    showToast('Producto eliminado');
+  const deleteProduct = async (id) => {
+    return publishChanges({ products: products.filter((p) => p.id !== id) }, 'Producto eliminado.');
   };
 
   // ─── Carrito ─────────────────────────────────────────────────────────────
@@ -294,9 +366,8 @@ export const StoreProvider = ({ children }) => {
   };
 
   // ─── Configuración general ───────────────────────────────────────────────
-  const updateConfig = (newConfig) => {
-    setConfig((prev) => ({ ...prev, ...newConfig }));
-    showToast('Cambios guardados correctamente');
+  const updateConfig = async (newConfig) => {
+    return publishChanges({ config: { ...config, ...newConfig } });
   };
 
   const exportJSON = () => {
@@ -310,53 +381,11 @@ export const StoreProvider = ({ children }) => {
     showToast('Respaldo JSON descargado');
   };
 
-  const resetToDefaults = () => {
-    setCategories(DEFAULT_CATEGORIES);
-    setProducts(DEFAULT_PRODUCTS);
-    setConfig(DEFAULT_STORE_CONFIG);
-    localStorage.removeItem('gv_categories');
-    localStorage.removeItem('gv_products');
-    localStorage.removeItem('gv_config');
-    showToast('Configuración restablecida');
-  };
-
-  const publishChanges = async (nextState) => {
-    setPublishError('');
-    const snapshot = nextState ? {
-      categories: nextState.categories ?? categories,
-      products: nextState.products ?? products,
-      config: nextState.config ?? config,
-    } : { categories, products, config };
-
-    if (!supabase) {
-      try {
-        localStorage.setItem('gv_categories', JSON.stringify(snapshot.categories));
-        localStorage.setItem('gv_products', JSON.stringify(snapshot.products));
-        localStorage.setItem('gv_config', JSON.stringify(snapshot.config));
-        setPublishStatus('Cambios publicados localmente');
-        showToast('Modo Local activo: cambios guardados en este dispositivo');
-      } catch (error) {
-        const message = `Error al guardar localmente: ${error?.message || 'Almacenamiento insuficiente'}`;
-        setPublishError(message);
-        throw new Error(message);
-      }
-      return;
-    }
-
-    setPublishStatus('Guardando en la nube...');
-    try {
-      const payload = { id: 'main', ...snapshot, updated_at: new Date().toISOString() };
-      const { error } = await supabase.from('site_state').upsert(payload, { onConflict: 'id' });
-      if (error) throw error;
-      setPublishStatus('Cambios publicados para todos los usuarios');
-      showToast('Cambios publicados para todos los usuarios');
-    } catch (error) {
-      const message = `Error al publicar en la nube: ${error?.message || 'No fue posible conectar con Supabase'}`;
-      setPublishStatus('');
-      setPublishError(message);
-      throw new Error(message);
-    }
-  };
+  const resetToDefaults = async () => publishChanges({
+    categories: DEFAULT_CATEGORIES,
+    products: DEFAULT_PRODUCTS,
+    config: DEFAULT_STORE_CONFIG,
+  }, 'Valores predeterminados guardados.');
 
   const totalCartCount = cart.reduce((acc, item) => acc + (item.quantity || 1), 0);
   const totalCartPrice = cart.reduce((acc, item) => acc + (item.price || 0) * (item.quantity || 1), 0);
@@ -372,7 +401,7 @@ export const StoreProvider = ({ children }) => {
       addProduct, updateProduct, deleteProduct,
       addToCart, removeFromCart, updateCartQuantity,
       updateConfig, exportJSON, resetToDefaults, publishChanges,
-      publishStatus, publishError, setPublishError, isCloudConfigured,
+      cloudStatus, refreshCloudState, publishStatus, publishError, setPublishError, isCloudConfigured,
     }}>
       {children}
     </StoreContext.Provider>
