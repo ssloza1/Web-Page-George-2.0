@@ -150,6 +150,7 @@ const DEFAULT_STORE_CONFIG = {
   netContent: '120 ml / 4.06 fl. oz. (Envase Ergonómico)',
   editionCode: '#GV-ESM-2.0',
   logoTexture: 'carbon',
+  brandLogoUrl: '',
   ctaBannerTitle: 'Define tu estilo, marca tu esencia. Descubre la colección GEORGE 2.0.',
   // Sobre Nosotros
   aboutHistory: 'Buscando siempre dejar mi huella en el mundo, decidí empezar con un producto propio: algo que haga que tanto hombres como mujeres se sientan identificados, seguros de ser ellos mismos y convencidos de que aquí siempre hay más por entregar para nuestra gente. Así nació nuestra línea insignia GEORGE 2.2 — Esmeralda Puro Caramelo, el punto de partida de un universo de cuidado personal, perfumes, ropa y relojes con carácter propio.',
@@ -223,11 +224,14 @@ export const StoreProvider = ({ children }) => {
       throw new Error(supabaseConfigurationError || 'Configura Supabase para subir archivos.');
     }
     if (!isAdminAuth) throw new Error('Debes iniciar sesión como administrador para subir archivos.');
-    if (!['backgrounds', 'products'].includes(folder)) {
+    if (!['backgrounds', 'products', 'logos'].includes(folder)) {
       throw new Error('La carpeta de destino no es válida.');
     }
     if (!file || typeof file.size !== 'number') {
       throw new Error('Selecciona un archivo válido.');
+    }
+    if (folder === 'logos' && !file.type.startsWith('image/')) {
+      throw new Error('El logo debe ser un archivo de imagen.');
     }
     if (file.size > 50 * 1024 * 1024) {
       throw new Error('El archivo supera el límite de 50 MB.');

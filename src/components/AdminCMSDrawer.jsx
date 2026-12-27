@@ -49,12 +49,17 @@ export const AdminCMSDrawer = () => {
   const fileInputRef = useRef(null);
   const videoInputRef = useRef(null);
   const backgroundInputRef = useRef(null);
+  const logoInputRef = useRef(null);
   const [isUploadingVideo, setIsUploadingVideo] = useState(false);
   const [isUploadingBackground, setIsUploadingBackground] = useState(false);
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
 
   const [backgroundForm, setBackgroundForm] = useState({
     pageBackgroundType: config.pageBackgroundType || 'image',
     pageBackgroundUrl: config.pageBackgroundUrl || '',
+  });
+  const [logoForm, setLogoForm] = useState({
+    brandLogoUrl: config.brandLogoUrl || '',
   });
 
   // ─── Formulario Textos Hero ─────────────────────────────────────────────
@@ -150,6 +155,10 @@ export const AdminCMSDrawer = () => {
     });
   }, [config.pageBackgroundType, config.pageBackgroundUrl]);
 
+  useEffect(() => {
+    setLogoForm({ brandLogoUrl: config.brandLogoUrl || '' });
+  }, [config.brandLogoUrl]);
+
   // ─── Imagen ─────────────────────────────────────────────────────────────
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -195,6 +204,23 @@ export const AdminCMSDrawer = () => {
       setPublishError(error?.message || 'No se pudo subir el fondo.');
     } finally {
       setIsUploadingBackground(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleLogoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPublishError('');
+    setIsUploadingLogo(true);
+    try {
+      const logoUrl = await uploadMedia(file, 'logos');
+      setLogoForm({ brandLogoUrl: logoUrl });
+      showToast('Logo subido a Supabase Storage; guarda para publicarlo');
+    } catch (error) {
+      setPublishError(error?.message || 'No se pudo subir el logo.');
+    } finally {
+      setIsUploadingLogo(false);
       e.target.value = '';
     }
   };
@@ -292,6 +318,24 @@ export const AdminCMSDrawer = () => {
         pageBackgroundUrl: backgroundUrl,
       },
     }), 'Fondo de página guardado.');
+  };
+
+  const handleSaveLogo = async (e) => {
+    e.preventDefault();
+    const brandLogoUrl = logoForm.brandLogoUrl.trim();
+    if (!isAllowedMediaUrl(brandLogoUrl)) {
+      setPublishError('Usa una URL HTTPS o una ruta local para el logo.');
+      return;
+    }
+
+    setPublishError('');
+    try {
+      await publishChanges((current) => ({
+        config: { ...current.config, brandLogoUrl },
+      }), 'Logo de la tienda guardado.');
+    } catch (error) {
+      setPublishError(error?.message || 'No se pudo guardar el logo.');
+    }
   };
 
   if (!isAdminAuth) return null;
@@ -921,6 +965,61 @@ export const AdminCMSDrawer = () => {
                 {/* ══ TAB 7: LOGO G2 ══ */}
                 {activeTab === 'brand' && (
                   <div className="space-y-4">
+                    <form onSubmit={handleSaveLogo} className="space-y-3 rounded-xl border border-white/10 bg-[#121715] p-4">
+                      <span className="block text-xs font-mono font-bold uppercase text-[#00FF88]">LOGO DE LA TIENDA</span>
+                      <p className="text-xs leading-relaxed text-[#94A3B8]">
+                        Este logo se actualizará en el encabezado y en la portada. Puedes subir una imagen o usar una URL HTTPS.
+                      </p>
+                      <InputField
+                        label="URL DEL LOGO (OPCIONAL)"
+                        value={logoForm.brandLogoUrl}
+                        onChange={(e) => setLogoForm({ brandLogoUrl: e.target.value })}
+                        placeholder="https://.../logo.png"
+                      />
+                      <input
+                        ref={logoInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                        onChange={handleLogoUpload}
+                        className="hidden"
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => logoInputRef.current?.click()}
+                          disabled={isUploadingLogo}
+                          className="flex items-center gap-2 rounded-lg bg-[#107C41] px-3 py-2 text-xs font-bold text-white hover:bg-[#00A859] disabled:opacity-60"
+                        >
+                          <Upload className="h-3.5 w-3.5" />
+                          {isUploadingLogo ? 'Subiendo…' : 'Subir logo'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLogoForm({ brandLogoUrl: '' })}
+                          className="rounded-lg border border-white/15 px-3 py-2 text-xs text-slate-300 hover:bg-white/5"
+                        >
+                          Usar logo predeterminado
+                        </button>
+                      </div>
+                      <div className="flex min-h-28 items-center justify-center rounded-lg border border-dashed border-white/15 bg-black/20 p-4">
+                        <img
+                          src={logoForm.brandLogoUrl.trim() || '/assets/george-22-oficial.jpeg'}
+                          alt="Vista previa del logo"
+                          className="h-24 w-24 rounded-full border border-white/10 object-cover"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={isUploadingLogo}
+                        className="w-full rounded-lg bg-gradient-to-r from-[#107C41] to-[#00A859] py-3 text-xs font-montserrat font-bold uppercase tracking-wider text-white disabled:opacity-60"
+                      >
+                        Guardar logo
+                      </button>
+                      <p className="text-[10px] leading-relaxed text-slate-500">
+                        La carga usa el bucket `site-media` de Supabase. El logo se publica en la tienda al guardarlo correctamente.
+                      </p>
+                    </form>
+
                     <span className="text-xs font-mono font-bold text-[#00FF88] uppercase block">ACABADO DEL LOGO G2</span>
                     <p className="text-xs text-[#94A3B8]">Cambia el tratamiento visual del monograma G2 en toda la tienda:</p>
                     <div className="grid grid-cols-1 gap-2.5">

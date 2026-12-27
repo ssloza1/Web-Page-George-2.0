@@ -5,7 +5,7 @@ import { useStore } from '../context/StoreContext';
 export const Navbar = ({ onOpenCart, onOpenAboutModal, onOpenContactModal }) => {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
-  const { categories, totalCartCount } = useStore();
+  const { categories, config, totalCartCount } = useStore();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -26,7 +26,7 @@ export const Navbar = ({ onOpenCart, onOpenAboutModal, onOpenContactModal }) => 
     <header className="fixed inset-x-0 top-0 z-50 px-3 sm:px-6 py-3">
       <div className={`mx-auto max-w-[1400px] border-b px-4 sm:px-6 py-2.5 flex items-center justify-between transition-all ${scrolled ? 'bg-white/95 border-black/10 shadow-[0_8px_30px_rgba(0,0,0,.06)] backdrop-blur-xl' : 'bg-white/85 border-black/5 backdrop-blur-md'}`}>
         <a href="#inicio" className="flex items-center gap-3">
-          <img src="/assets/george-22-oficial.jpeg" alt="George Variedades" className="h-11 w-11 rounded-full object-cover border border-black/10" />
+          <img src={config.brandLogoUrl || '/assets/george-22-oficial.jpeg'} alt="George Variedades" className="h-11 w-11 rounded-full object-cover border border-black/10" />
           <span className="hidden sm:block text-[13px] font-black tracking-[0.16em] text-black">GEORGE VARIEDADES</span>
         </a>
         <nav className="hidden lg:flex items-center gap-6">

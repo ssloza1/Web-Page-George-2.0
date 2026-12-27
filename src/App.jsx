@@ -66,7 +66,7 @@ function MainShop() {
           <div className="mx-auto max-w-[1400px]">
             <div className="flex h-[250px] items-center justify-center sm:h-[300px]">
               <img
-                src="/assets/george-22-oficial.jpeg"
+                src={config.brandLogoUrl || '/assets/george-22-oficial.jpeg'}
                 alt="Logo oficial GEORGE 2.2"
                 className="aspect-square h-[230px] w-[230px] overflow-hidden rounded-full object-cover object-center drop-shadow-[0_18px_28px_rgba(0,0,0,.12)] sm:h-[280px] sm:w-[280px]"
               />
