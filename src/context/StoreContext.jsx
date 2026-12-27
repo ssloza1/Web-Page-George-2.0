@@ -3,15 +3,36 @@ import { createClient } from '@supabase/supabase-js';
 
 const StoreContext = createContext();
 
-const getErrorDetails = (error) => [
-  error?.message,
-  error?.code && `código: ${error.code}`,
-  error?.details && `detalles: ${error.details}`,
-  error?.hint && `ayuda: ${error.hint}`,
-].filter(Boolean).join(' | ') || 'Error desconocido';
+const getErrorDetails = (error) => {
+  if (typeof error === 'string') return error;
+  return [
+    error?.message,
+    error?.code && `código: ${error.code}`,
+    error?.details && `detalles: ${error.details}`,
+    error?.hint && `ayuda: ${error.hint}`,
+  ].filter(Boolean).join(' | ') || 'Error desconocido';
+};
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL?.trim();
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
+const normalizeEnvValue = (value) => {
+  if (typeof value !== 'string') return '';
+  return value.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+};
+
+const getLegacySupabaseRole = (key) => {
+  try {
+    const payload = key.split('.')[1];
+    if (!payload) return null;
+    const normalized = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=');
+    const bytes = Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes)).role || null;
+  } catch {
+    return null;
+  }
+};
+
+const SUPABASE_URL = normalizeEnvValue(import.meta.env.VITE_SUPABASE_URL);
+const SUPABASE_ANON_KEY = normalizeEnvValue(import.meta.env.VITE_SUPABASE_ANON_KEY);
 const hasSupabaseConfig = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 let supabase = null;
 let supabaseConfigurationError = '';
@@ -20,6 +41,17 @@ if ((SUPABASE_URL || SUPABASE_ANON_KEY) && !hasSupabaseConfig) {
   supabaseConfigurationError = 'Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY; ambas variables son necesarias.';
 } else if (hasSupabaseConfig) {
   try {
+    const parsedUrl = new URL(SUPABASE_URL);
+    if (parsedUrl.protocol !== 'https:' || !parsedUrl.hostname.endsWith('.supabase.co')) {
+      throw new Error('VITE_SUPABASE_URL debe usar https:// y el dominio <proyecto>.supabase.co.');
+    }
+
+    const isPublishableKey = SUPABASE_ANON_KEY.startsWith('sb_publishable_');
+    const isLegacyAnonKey = getLegacySupabaseRole(SUPABASE_ANON_KEY) === 'anon';
+    if (!isPublishableKey && !isLegacyAnonKey) {
+      throw new Error('VITE_SUPABASE_ANON_KEY debe ser Publishable/anon; nunca uses secret o service_role en el frontend.');
+    }
+
     supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   } catch (error) {
     supabaseConfigurationError = `No se pudo inicializar Supabase. Diagnóstico: ${getErrorDetails(error)}`;
@@ -146,16 +178,36 @@ export const StoreProvider = ({ children }) => {
   const [hasLoadedCloudData, setHasLoadedCloudData] = useState(false);
   const [publishStatus, setPublishStatus] = useState('');
   const [publishError, setPublishError] = useState(supabaseConfigurationError);
+  const [realtimeStatus, setRealtimeStatus] = useState(supabase ? 'connecting' : supabaseConfigurationError ? 'error' : 'disabled');
+  const [realtimeError, setRealtimeError] = useState('');
   const [isCloudConfigured] = useState(hasSupabaseConfig);
   const saveQueue = useRef(Promise.resolve());
+  const cloudReadSequence = useRef(0);
 
   const loginAdmin = async (email, password) => {
     if (!supabase) {
       throw new Error(supabaseConfigurationError || 'Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY para iniciar sesión como administrador.');
     }
 
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) throw new Error(`No se pudo iniciar sesión: ${getErrorDetails(error)}`);
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedPassword = password.trim();
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: normalizedEmail,
+      password: normalizedPassword,
+    });
+    if (error) {
+      if (error.code === 'email_not_confirmed') {
+        throw new Error('La cuenta existe, pero el correo no está confirmado. Confírmalo en Supabase Auth o activa Auto Confirm.');
+      }
+      if (error.code === 'invalid_credentials' || /invalid login credentials/i.test(error.message || '')) {
+        throw new Error('Credenciales incorrectas. Revisa el correo (incluido el dominio .com) y la contraseña exacta; se quitan sólo espacios al inicio/final.');
+      }
+      const isConnectionError = error.name === 'AuthRetryableFetchError'
+        || error.name === 'TypeError'
+        || error.status === 0
+        || error.status >= 500;
+      throw new Error(`${isConnectionError ? 'Error de conexión con Supabase' : 'Supabase rechazó el inicio de sesión'}. Diagnóstico: ${getErrorDetails(error)}`);
+    }
     if (data.user?.app_metadata?.role !== 'admin') {
       await supabase.auth.signOut();
       throw new Error('La cuenta inició sesión, pero no tiene el rol de administrador asignado en Supabase.');
@@ -214,6 +266,7 @@ export const StoreProvider = ({ children }) => {
   };
 
   const refreshCloudState = async () => {
+    const readSequence = ++cloudReadSequence.current;
     if (!supabase) {
       setCloudStatus(supabaseConfigurationError ? 'error' : 'local');
       setHasLoadedCloudData(false);
@@ -230,6 +283,7 @@ export const StoreProvider = ({ children }) => {
         .eq('id', 'main')
         .maybeSingle();
       if (error) throw error;
+      if (readSequence !== cloudReadSequence.current) return;
       if (data) {
         applyPublishedState(data);
         setCloudStatus('loaded');
@@ -238,6 +292,7 @@ export const StoreProvider = ({ children }) => {
       }
       setHasLoadedCloudData(true);
     } catch (error) {
+      if (readSequence !== cloudReadSequence.current) return;
       setCloudStatus('error');
       setHasLoadedCloudData(false);
       setPublishError(`No se pudieron leer los datos de Supabase. Diagnóstico: ${getErrorDetails(error)}`);
@@ -247,21 +302,49 @@ export const StoreProvider = ({ children }) => {
   useEffect(() => {
     if (!supabase) return undefined;
 
+    let active = true;
     refreshCloudState();
     const channel = supabase
       .channel('site_state_live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'site_state', filter: 'id=eq.main' }, (payload) => {
-        if (payload.new) {
+        if (payload.eventType === 'DELETE') {
+          cloudReadSequence.current += 1;
+          const defaults = {
+            categories: DEFAULT_CATEGORIES,
+            products: DEFAULT_PRODUCTS,
+            config: DEFAULT_STORE_CONFIG,
+          };
+          currentSnapshot.current = defaults;
+          setCategories(defaults.categories);
+          setProducts(defaults.products);
+          setConfig(defaults.config);
+          setCloudStatus('empty');
+          setHasLoadedCloudData(true);
+        } else if (payload.new?.id === 'main') {
+          cloudReadSequence.current += 1;
           applyPublishedState(payload.new);
           setCloudStatus('loaded');
           setHasLoadedCloudData(true);
         }
       })
-      .subscribe();
+      .subscribe((status, error) => {
+        if (!active) return;
+        if (status === 'SUBSCRIBED') {
+          setRealtimeStatus('subscribed');
+          setRealtimeError('');
+          refreshCloudState();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          const details = getErrorDetails(error);
+          setRealtimeStatus('error');
+          setRealtimeError(`Realtime no está conectado. Diagnóstico: ${details}`);
+          console.error('Falló la suscripción Realtime site_state_live:', error || status);
+        }
+      });
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
       setIsAdminAuth(session?.user?.app_metadata?.role === 'admin');
     });
     return () => {
+      active = false;
       supabase.removeChannel(channel);
       authListener.subscription.unsubscribe();
     };
@@ -453,7 +536,8 @@ export const StoreProvider = ({ children }) => {
       addProduct, updateProduct, deleteProduct,
       addToCart, removeFromCart, updateCartQuantity,
       updateConfig, exportJSON, resetToDefaults, publishChanges,
-      cloudStatus, refreshCloudState, publishStatus, publishError, setPublishError, isCloudConfigured,
+      cloudStatus, realtimeStatus, realtimeError, refreshCloudState,
+      publishStatus, publishError, setPublishError, isCloudConfigured,
     }}>
       {children}
     </StoreContext.Provider>

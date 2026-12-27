@@ -16,7 +16,7 @@ export const AdminLoginModal = ({ isOpen, onClose }) => {
     setError('');
     setLoading(true);
     try {
-      await loginAdmin(user.trim(), pass);
+      await loginAdmin(user.trim().toLowerCase(), pass.trim());
       showToast('Sesión de administrador iniciada.');
       setUser('');
       setPass('');
@@ -68,7 +68,7 @@ export const AdminLoginModal = ({ isOpen, onClose }) => {
                   value={user}
                   onChange={(e) => setUser(e.target.value)}
                   required
-                  placeholder="admin@tudominio.com"
+                  placeholder="estebansantiagoh879@gmail.com"
                   className="w-full px-4 py-2.5 rounded-xl bg-[#121715] border border-white/15 text-sm text-white placeholder-slate-600 focus:border-[#00FF88] focus:outline-none transition-colors"
                 />
               </div>
@@ -83,14 +83,17 @@ export const AdminLoginModal = ({ isOpen, onClose }) => {
                     onChange={(e) => setPass(e.target.value)}
                     required
                     placeholder="••••••••••••"
-                    className="w-full px-4 py-2.5 pr-11 rounded-xl bg-[#121715] border border-white/15 text-sm text-white placeholder-slate-600 focus:border-[#00FF88] focus:outline-none transition-colors"
+                    className="w-full px-4 py-2.5 pr-20 rounded-xl bg-[#121715] border border-white/15 text-sm text-white placeholder-slate-600 focus:border-[#00FF88] focus:outline-none transition-colors"
                   />
                   <button
                     type="button"
+                    aria-label={showPass ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    aria-pressed={showPass}
                     onClick={() => setShowPass(!showPass)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white transition-colors"
+                    className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1 text-[10px] text-slate-400 hover:text-white transition-colors"
                   >
                     {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    <span>{showPass ? 'Ocultar' : 'Mostrar'}</span>
                   </button>
                 </div>
               </div>

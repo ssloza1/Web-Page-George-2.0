@@ -30,7 +30,8 @@ export const AdminCMSDrawer = () => {
     addCategory, deleteCategory,
     addProduct, updateProduct, deleteProduct,
     updateConfig, exportJSON, resetToDefaults, showToast,
-    publishChanges, cloudStatus, refreshCloudState, publishStatus, publishError, setPublishError, isCloudConfigured,
+    publishChanges, cloudStatus, realtimeStatus, realtimeError, refreshCloudState,
+    publishStatus, publishError, setPublishError, isCloudConfigured,
   } = useStore();
 
   const [activeTab, setActiveTab] = useState('products');
@@ -317,6 +318,21 @@ export const AdminCMSDrawer = () => {
                   {publishError && (
                     <div className="rounded-lg border border-red-500/50 bg-red-500/15 px-3 py-2 text-[11px] font-mono text-red-300 break-words">
                       {publishError}
+                    </div>
+                  )}
+                  {realtimeStatus === 'connecting' && (
+                    <div className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[11px] font-mono text-amber-300">
+                      Conectando sincronización Realtime…
+                    </div>
+                  )}
+                  {realtimeStatus === 'subscribed' && (
+                    <div className="rounded-lg border border-[#00FF88]/30 bg-[#00FF88]/10 px-3 py-2 text-[11px] font-mono text-[#00FF88]">
+                      Realtime activo: otros cambios publicados se reflejarán aquí automáticamente.
+                    </div>
+                  )}
+                  {realtimeStatus === 'error' && (
+                    <div className="rounded-lg border border-red-500/50 bg-red-500/15 px-3 py-2 text-[11px] font-mono text-red-300 break-words">
+                      {realtimeError || 'La sincronización Realtime está desconectada.'}
                     </div>
                   )}
                   {isCloudConfigured && (

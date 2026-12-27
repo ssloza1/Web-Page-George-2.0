@@ -50,3 +50,17 @@ create policy "Admins can delete site state"
     id = 'main'
     and (auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
   );
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'site_state'
+  ) then
+    execute 'alter publication supabase_realtime add table public.site_state';
+  end if;
+end
+$$;
