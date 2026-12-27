@@ -495,6 +495,8 @@ export const StoreProvider = ({ children }) => {
 
   const removeFromCart = (id) => { setCart(cart.filter((item) => item.id !== id)); };
 
+  const clearCart = () => { setCart([]); };
+
   const updateCartQuantity = (id, qty) => {
     if (qty <= 0) { removeFromCart(id); return; }
     setCart(cart.map((item) => (item.id === id ? { ...item, quantity: qty } : item)));
@@ -534,7 +536,7 @@ export const StoreProvider = ({ children }) => {
       toastMessage, showToast,
       addCategory, deleteCategory,
       addProduct, updateProduct, deleteProduct,
-      addToCart, removeFromCart, updateCartQuantity,
+      addToCart, removeFromCart, clearCart, updateCartQuantity,
       updateConfig, exportJSON, resetToDefaults, publishChanges,
       cloudStatus, realtimeStatus, realtimeError, refreshCloudState,
       publishStatus, publishError, setPublishError, isCloudConfigured,

@@ -23,7 +23,7 @@ const formatCurrency = (amount) => new Intl.NumberFormat('en-US', {
 }).format(amount);
 
 export const CartModal = ({ isOpen, onClose }) => {
-  const { cart, removeFromCart, updateCartQuantity } = useStore();
+  const { cart, removeFromCart, clearCart, updateCartQuantity } = useStore();
   const [customer, setCustomer] = useState(emptyCustomer);
 
   useEffect(() => {
@@ -33,6 +33,11 @@ export const CartModal = ({ isOpen, onClose }) => {
   const handleClose = () => {
     setCustomer(emptyCustomer);
     onClose();
+  };
+
+  const handleClearCart = () => {
+    clearCart();
+    setCustomer(emptyCustomer);
   };
 
   const subtotal = cart.reduce((total, item) => (
@@ -71,14 +76,28 @@ export const CartModal = ({ isOpen, onClose }) => {
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={handleClose}
-                aria-label="Cerrar carrito"
-                className="rounded-full p-2 text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
-              >
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex items-center gap-1 sm:gap-2">
+                {cart.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleClearCart}
+                    aria-label="Vaciar carrito"
+                    title="Vaciar carrito"
+                    className="flex items-center gap-1.5 rounded-lg px-2 py-2 text-xs text-slate-300 transition-colors hover:bg-white/10 hover:text-red-300 sm:px-3"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span className="hidden sm:inline">Vaciar carrito</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  aria-label="Cerrar carrito"
+                  className="rounded-full p-2 text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
             </header>
 
             {cart.length === 0 ? (
@@ -86,14 +105,14 @@ export const CartModal = ({ isOpen, onClose }) => {
                 <ShoppingBag className="mb-4 h-10 w-10 text-slate-500" />
                 <h3 className="text-lg font-bold">Tu carrito está vacío</h3>
                 <p className="mt-2 max-w-sm text-sm text-slate-400">
-                  Agrega productos desde el catálogo y aparecerán aquí.
+                  Explora el catálogo y pulsa “Agregar al carrito” en los productos que quieras comprar.
                 </p>
                 <button
                   type="button"
                   onClick={handleClose}
                   className="mt-6 rounded-full bg-[#107C41] px-6 py-3 text-xs font-bold uppercase tracking-wider transition-colors hover:bg-[#00A859]"
                 >
-                  Volver a la tienda
+                  Seguir comprando
                 </button>
               </div>
             ) : (
