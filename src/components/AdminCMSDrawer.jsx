@@ -260,7 +260,34 @@ export const AdminCMSDrawer = () => {
   const handlePublishChanges = async () => {
     setPublishError('');
     try {
-      await publishChanges();
+      let configDraft = null;
+      if (activeTab === 'texts') configDraft = textForm;
+      if (activeTab === 'about') configDraft = aboutForm;
+      if (activeTab === 'contact') configDraft = contactForm;
+      if (activeTab === 'background') {
+        const pageBackgroundUrl = backgroundForm.pageBackgroundUrl.trim();
+        if (!isAllowedMediaUrl(pageBackgroundUrl)) {
+          setPublishError('Usa una URL HTTPS o una ruta local para el fondo.');
+          return;
+        }
+        configDraft = { ...backgroundForm, pageBackgroundUrl };
+      }
+      if (activeTab === 'brand') {
+        const brandLogoUrl = logoForm.brandLogoUrl.trim();
+        if (!isAllowedMediaUrl(brandLogoUrl)) {
+          setPublishError('Usa una URL HTTPS o una ruta local para el logo.');
+          return;
+        }
+        configDraft = { brandLogoUrl };
+      }
+
+      const saved = await publishChanges(
+        configDraft
+          ? (current) => ({ config: { ...current.config, ...configDraft } })
+          : undefined,
+        'Cambios guardados correctamente.'
+      );
+      if (!saved) setPublishError((current) => current || 'No se pudieron guardar los cambios.');
     } catch (error) {
       setPublishError(error?.message || 'No se pudieron guardar los cambios.');
     }

@@ -479,15 +479,12 @@ export const StoreProvider = ({ children }) => {
         const { data, error } = await supabase
           .from('site_state')
           .upsert(payload, { onConflict: 'id' })
-          .select('id')
+          .select('categories, products, config')
           .single();
         if (error) throw error;
         if (!data) throw new Error('Supabase no confirmó el registro guardado.');
 
-        currentSnapshot.current = snapshot;
-        setCategories(snapshot.categories);
-        setProducts(snapshot.products);
-        setConfig(snapshot.config);
+        applyPublishedState(data);
         setCloudStatus('loaded');
         setHasLoadedCloudData(true);
         setPublishStatus('Cambios guardados correctamente en Supabase.');
