@@ -44,7 +44,7 @@ export const AboutModal = ({ isOpen, onClose }) => {
 
             {/* Historia */}
             <p className="text-sm font-inter text-[#CBD5E1] leading-relaxed">
-              {config.aboutHistory ||
+              {config.aboutHistory ??
                 'Buscando siempre dejar mi huella en el mundo, decidí empezar con un producto propio: algo que haga que tanto hombres como mujeres se sientan identificados, seguros de ser ellos mismos y convencidos de que aquí siempre hay más por entregar para nuestra gente. Así nació nuestra línea insignia GEORGE 2.2 — Esmeralda Puro Caramelo, el punto de partida de un universo de cuidado personal, perfumes, ropa y relojes con carácter propio.'}
             </p>
 
@@ -55,7 +55,7 @@ export const AboutModal = ({ isOpen, onClose }) => {
                 <h5 className="font-montserrat font-bold text-sm text-[#00FF88] uppercase tracking-wider">Misión</h5>
               </div>
               <p className="text-xs text-[#CBD5E1] leading-relaxed">
-                {config.aboutMission ||
+                {config.aboutMission ??
                   'Ofrecer productos de uso personal —cremas de alto cuidado, fragancias memorables, prendas y relojes— creados con calidad auténtica para resaltar la identidad, confianza y presencia única de cada persona.'}
               </p>
             </div>
@@ -67,7 +67,7 @@ export const AboutModal = ({ isOpen, onClose }) => {
                 <h5 className="font-montserrat font-bold text-sm text-[#00FF88] uppercase tracking-wider">Visión</h5>
               </div>
               <p className="text-xs text-[#CBD5E1] leading-relaxed">
-                {config.aboutVision ||
+                {config.aboutVision ??
                   'Consolidar a GEORGE VARIEDADES como una marca referente de estilo y esencia propia, conectando con nuestra gente a través de lanzamientos exclusivos que hablen por sí solos.'}
               </p>
             </div>
@@ -82,10 +82,10 @@ export const AboutModal = ({ isOpen, onClose }) => {
                 <div key={num} className="p-4 rounded-xl bg-[#121715] border border-white/10 text-center">
                   <Icon className="w-6 h-6 text-[#00A859] mx-auto mb-2" />
                   <h5 className="font-grotesk font-bold text-sm text-white">
-                    {config[`aboutPillar${num}`] || defaultTitle}
+                    {config[`aboutPillar${num}`] ?? defaultTitle}
                   </h5>
                   <p className="text-[11px] text-[#94A3B8] mt-1">
-                    {config[`aboutPillar${num}Desc`] || defaultDesc}
+                    {config[`aboutPillar${num}Desc`] ?? defaultDesc}
                   </p>
                 </div>
               ))}

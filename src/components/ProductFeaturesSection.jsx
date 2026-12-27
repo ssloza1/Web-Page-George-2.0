@@ -8,31 +8,31 @@ export const ProductFeaturesSection = ({ onOpenBuyModal }) => {
   const specsList = [
     {
       label: 'Fórmula Activa',
-      value: config.formulaName || 'Extracto Bio-Esmeralda & Puro Caramelo',
+      value: config.formulaName ?? 'Extracto Bio-Esmeralda & Puro Caramelo',
       icon: Sparkles,
       color: '#00FF88',
     },
     {
       label: 'Acción Térmica',
-      value: config.thermalAction || 'Efecto Dual Frío/Calor de Absorción Rápida',
+      value: config.thermalAction ?? 'Efecto Dual Frío/Calor de Absorción Rápida',
       icon: Thermometer,
       color: '#00A859',
     },
     {
       label: 'Resistencia',
-      value: config.resistance || 'Antifricción & Sudor Extremo (8 Horas)',
+      value: config.resistance ?? 'Antifricción & Sudor Extremo (8 Horas)',
       icon: ShieldCheck,
       color: '#00FF88',
     },
     {
       label: 'Contenido Neto',
-      value: config.netContent || '120 ml / 5.07 fl. oz. (Envase Ergonómico)',
+      value: config.netContent ?? '120 ml / 5.07 fl. oz. (Envase Ergonómico)',
       icon: Droplet,
       color: '#00A859',
     },
     {
       label: 'Código de Edición',
-      value: config.editionCode || '#GV-ESM-2.0',
+      value: config.editionCode ?? '#GV-ESM-2.0',
       icon: Hash,
       color: '#E2E8F0',
     },
@@ -49,11 +49,11 @@ export const ProductFeaturesSection = ({ onOpenBuyModal }) => {
               BIOTECNOLOGÍA DERMO-DEPORTIVA // SPEC SHEET
             </span>
             <h2 className="font-grotesk font-bold text-3xl sm:text-4xl md:text-[48px] text-white leading-tight">
-              {config.featuresTitle || 'Lo Que Hace Excepcional a GEORGE 2.0'}
+              {config.featuresTitle ?? 'Lo Que Hace Excepcional a GEORGE 2.0'}
             </h2>
           </div>
           <p className="font-inter font-normal text-base sm:text-[18px] text-[#E2E8F0]/80 max-w-lg leading-relaxed">
-            {config.featuresSubtitle || 'Explora la fórmula de recuperación y rendimiento diseñada para atletas que no se detienen.'}
+            {config.featuresSubtitle ?? 'Explora la fórmula de recuperación y rendimiento diseñada para atletas que no se detienen.'}
           </p>
         </div>
 
@@ -111,7 +111,7 @@ export const ProductFeaturesSection = ({ onOpenBuyModal }) => {
               className="w-full py-4 rounded-[25px] bg-[#107C41] hover:bg-[#00A859] active:scale-[0.99] text-white font-montserrat font-bold text-sm tracking-wider uppercase transition-all duration-300 shadow-[0_0_25px_rgba(16,124,65,0.5)] hover:shadow-[0_0_35px_rgba(0,168,89,0.8)] flex items-center justify-center gap-2.5 group"
             >
               <ShoppingCart className="w-4 h-4 group-hover:scale-110 transition-transform" />
-              <span>COMPRAR AHORA ($34.99 USD)</span>
+              <span>EXPLORAR PRODUCTOS</span>
               <ChevronRight className="w-4 h-4 text-[#00FF88] group-hover:translate-x-1 transition-transform" />
             </button>
           </div>

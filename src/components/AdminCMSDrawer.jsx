@@ -68,6 +68,7 @@ export const AdminCMSDrawer = () => {
     heroTagline: config.heroTagline || '',
     heroBrandTitle: config.heroBrandTitle || '',
     featuresTitle: config.featuresTitle || '',
+    featuresSubtitle: config.featuresSubtitle || '',
     ctaBannerTitle: config.ctaBannerTitle || '',
     formulaName: config.formulaName || '',
     thermalAction: config.thermalAction || '',
@@ -110,6 +111,7 @@ export const AdminCMSDrawer = () => {
       heroTagline: config.heroTagline || '',
       heroBrandTitle: config.heroBrandTitle || '',
       featuresTitle: config.featuresTitle || '',
+      featuresSubtitle: config.featuresSubtitle || '',
       ctaBannerTitle: config.ctaBannerTitle || '',
       formulaName: config.formulaName || '',
       thermalAction: config.thermalAction || '',
@@ -744,6 +746,9 @@ export const AdminCMSDrawer = () => {
                       <InputField label="TÍTULO SECCIÓN CARACTERÍSTICAS" value={textForm.featuresTitle}
                         onChange={(e) => setTextForm({ ...textForm, featuresTitle: e.target.value })}
                         placeholder="Lo Que Hace Excepcional a GEORGE 2.0" />
+                      <InputField label="DESCRIPCIÓN DE CARACTERÍSTICAS" value={textForm.featuresSubtitle}
+                        onChange={(e) => setTextForm({ ...textForm, featuresSubtitle: e.target.value })}
+                        placeholder="Texto descriptivo de las características" textarea />
                       <InputField label="TÍTULO BANNER CTA INFERIOR" value={textForm.ctaBannerTitle}
                         onChange={(e) => setTextForm({ ...textForm, ctaBannerTitle: e.target.value })}
                         placeholder="Define tu estilo, marca tu esencia..." />

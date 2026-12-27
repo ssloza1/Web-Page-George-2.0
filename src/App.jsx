@@ -8,6 +8,8 @@ import { AdminLoginModal } from './components/AdminLoginModal';
 import { CartModal } from './components/CartModal';
 import { AboutModal } from './components/AboutModal';
 import { ContactModal } from './components/ContactModal';
+import { ProductFeaturesSection } from './components/ProductFeaturesSection';
+import { LogoG2 } from './components/LogoG2';
 
 function MainShop() {
   const { config, isAdminAuth, logoutAdmin, updateConfig, toastMessage } = useStore();
@@ -110,10 +112,16 @@ function MainShop() {
         <section className="scrolly-section relative px-4 py-24 sm:px-8 sm:py-32">
           <div className="mx-auto grid max-w-[1400px] gap-12 lg:grid-cols-2 lg:items-center">
             <div>
-              <p className="mb-5 text-[10px] font-bold tracking-[0.28em] opacity-60">NUESTRA ESENCIA</p>
+              <div className="mb-5 flex items-center gap-4">
+                <LogoG2 texture={config.logoTexture} size={72} />
+                <p className="text-[10px] font-bold tracking-[0.28em] opacity-60">NUESTRA ESENCIA</p>
+              </div>
               <h1 className="text-5xl font-black leading-[0.92] tracking-[-0.06em] sm:text-7xl lg:text-8xl">
-                TU ESTILO.<br />TU AROMA.<br /><span className="italic">TU PRESENCIA.</span>
+                {config.heroBrandTitle ?? 'TU ESTILO. TU AROMA. TU PRESENCIA.'}
               </h1>
+              {config.heroTagline && (
+                <p className="mt-6 max-w-xl text-lg leading-relaxed sm:text-2xl">{config.heroTagline}</p>
+              )}
             </div>
             <div className="border-l border-current/20 pl-6 sm:pl-10">
               <p className="max-w-xl text-lg leading-relaxed sm:text-2xl">
@@ -129,6 +137,7 @@ function MainShop() {
         </section>
 
         <DynamicCatalogSection />
+        <ProductFeaturesSection onOpenBuyModal={() => setCartOpen(true)} />
 
         <section id="nosotros" className="bg-[#F3F3EF]/75 px-4 py-24 sm:px-8">
           <div className="mx-auto max-w-[1400px]">
@@ -152,6 +161,18 @@ function MainShop() {
                 </article>
               ))}
             </div>
+            <div className="mt-12 grid gap-4 border-t border-black/15 pt-8 md:grid-cols-3">
+              {[1, 2, 3].map((number) => (
+                <article key={number} className="border border-black/10 bg-white/55 p-6">
+                  <h3 className="mb-3 text-sm font-black tracking-[0.12em]">
+                    {config[`aboutPillar${number}`]}
+                  </h3>
+                  <p className="text-sm leading-7 text-black/65">
+                    {config[`aboutPillar${number}Desc`]}
+                  </p>
+                </article>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -166,10 +187,34 @@ function MainShop() {
               <a href={`https://wa.me/${(config.contactPhone || config.contactWA || '').replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer" className="underline decoration-black/20">
                 {config.contactPhone}
               </a>
+              {config.contactWA && config.contactWA !== config.contactPhone && (
+                <p>WhatsApp: {config.contactWA}</p>
+              )}
               <p>{config.contactLocation}</p>
               {config.contactHours && <p>{config.contactHours}</p>}
               {config.contactMessage && <p className="mt-2 max-w-sm text-black/55 sm:ml-auto">{config.contactMessage}</p>}
+              <div className="mt-2 flex gap-4 sm:justify-end">
+                {config.contactIG && (
+                  <a href={`https://instagram.com/${config.contactIG.replace(/^@/, '')}`} target="_blank" rel="noopener noreferrer" className="underline decoration-black/20">
+                    {config.contactIG}
+                  </a>
+                )}
+                {config.contactFB && (
+                  <a href={`https://${config.contactFB.replace(/^https?:\/\//, '')}`} target="_blank" rel="noopener noreferrer" className="underline decoration-black/20">
+                    {config.contactFB}
+                  </a>
+                )}
+              </div>
             </div>
+          </div>
+        </section>
+
+        <section className="bg-[#107C41]/90 px-4 py-16 text-center text-white sm:px-8">
+          <div className="mx-auto max-w-4xl">
+            <h2 className="text-2xl font-black sm:text-4xl">{config.ctaBannerTitle}</h2>
+            <a href="#cremas" className="mt-7 inline-flex rounded-full bg-white px-7 py-3 text-sm font-bold text-[#107C41] transition-colors hover:bg-white/85">
+              Explorar productos
+            </a>
           </div>
         </section>
       </main>

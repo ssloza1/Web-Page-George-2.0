@@ -483,6 +483,14 @@ export const StoreProvider = ({ children }) => {
           .single();
         if (error) throw error;
         if (!data) throw new Error('Supabase no confirmó el registro guardado.');
+        if (changes.config) {
+          const unconfirmedKeys = Object.entries(changes.config)
+            .filter(([key, value]) => JSON.stringify(data.config?.[key]) !== JSON.stringify(value))
+            .map(([key]) => key);
+          if (unconfirmedKeys.length) {
+            throw new Error(`Supabase no confirmó estos valores: ${unconfirmedKeys.join(', ')}.`);
+          }
+        }
 
         applyPublishedState(data);
         setCloudStatus('loaded');

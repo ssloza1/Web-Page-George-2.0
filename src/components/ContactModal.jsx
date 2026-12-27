@@ -9,13 +9,14 @@ export const ContactModal = ({ isOpen, onClose }) => {
 
   if (!isOpen) return null;
 
-  const email    = config.contactEmail    || 'contacto@georgevariedades.com';
-  const phone    = config.contactPhone    || '+593 99 000 0000';
-  const location = config.contactLocation || 'Ecuador — Envíos Seguros a Todo el País';
-  const hours    = config.contactHours    || 'Lunes a Sábado: 9:00 AM – 7:00 PM';
-  const ig       = config.contactIG       || '@georgevariedades';
-  const fb       = config.contactFB       || 'fb.com/georgevariedades';
-  const wa       = config.contactWA       || '+593 99 000 0000';
+  const email    = config.contactEmail    ?? 'contacto@georgevariedades.com';
+  const phone    = config.contactPhone    ?? '+593 99 000 0000';
+  const location = config.contactLocation ?? 'Ecuador — Envíos Seguros a Todo el País';
+  const hours    = config.contactHours    ?? 'Lunes a Sábado: 9:00 AM – 7:00 PM';
+  const message  = config.contactMessage  ?? '¿Tienes dudas sobre nuestros productos o deseas hacer un pedido personalizado? Escríbenos directamente.';
+  const ig       = config.contactIG       ?? '@georgevariedades';
+  const fb       = config.contactFB       ?? 'fb.com/georgevariedades';
+  const wa       = config.contactWA       ?? '+593 99 000 0000';
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -48,7 +49,7 @@ export const ContactModal = ({ isOpen, onClose }) => {
 
           <div className="p-6 sm:p-8 space-y-6">
             <p className="text-xs leading-relaxed text-[#CBD5E1]">
-              ¿Tienes dudas sobre nuestras cremas de 120 ml, próximos lanzamientos de perfumes, ropa y relojes, o deseas hacer un pedido personalizado? Escríbenos directamente.
+              {message}
             </p>
             {sent ? (
               <div className="py-12 text-center flex flex-col items-center">
