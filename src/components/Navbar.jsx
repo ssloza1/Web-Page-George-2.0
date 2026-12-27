@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Menu, ShoppingBag, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 
-export const Navbar = ({ onOpenBuyModal, onOpenAboutModal, onOpenContactModal }) => {
+export const Navbar = ({ onOpenCart, onOpenAboutModal, onOpenContactModal }) => {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const { categories, totalCartCount } = useStore();
@@ -35,7 +35,7 @@ export const Navbar = ({ onOpenBuyModal, onOpenAboutModal, onOpenContactModal })
           ))}
         </nav>
         <div className="flex items-center gap-2">
-          <button onClick={onOpenBuyModal} aria-label="Ver carrito" className="relative p-2 text-black">
+          <button onClick={onOpenCart} aria-label="Ver carrito" className="relative p-2 text-black">
             <ShoppingBag className="h-5 w-5" />
             {totalCartCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-black text-[9px] font-bold text-white">{totalCartCount}</span>}
           </button>

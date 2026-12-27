@@ -113,7 +113,7 @@ export const AdminLoginModal = ({ isOpen, onClose }) => {
                 <div className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[11px] font-mono text-amber-300">
                   Verificando conexión con Supabase…
                 </div>
-              ) : cloudStatus === 'error' ? (
+              ) : cloudStatus === 'error' && !error ? (
                 <div className="rounded-lg border border-red-500/50 bg-red-500/15 px-3 py-2 text-[11px] font-mono text-red-300 break-words">
                   {publishError || 'No se pudo conectar con Supabase.'}
                 </div>

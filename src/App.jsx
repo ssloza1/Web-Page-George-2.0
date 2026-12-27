@@ -5,14 +5,14 @@ import { Navbar } from './components/Navbar';
 import { DynamicCatalogSection } from './components/DynamicCatalogSection';
 import { AdminCMSDrawer } from './components/AdminCMSDrawer';
 import { AdminLoginModal } from './components/AdminLoginModal';
-import { QuickBuyModal } from './components/QuickBuyModal';
+import { CartModal } from './components/CartModal';
 import { AboutModal } from './components/AboutModal';
 import { ContactModal } from './components/ContactModal';
 
 function MainShop() {
   const { config, isAdminAuth, logoutAdmin, updateConfig, toastMessage } = useStore();
   const [loginOpen, setLoginOpen] = useState(false);
-  const [buyOpen, setBuyOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [muted, setMuted] = useState(true);
@@ -39,7 +39,7 @@ function MainShop() {
       )}
 
       <Navbar
-        onOpenBuyModal={() => setBuyOpen(true)}
+        onOpenCart={() => setCartOpen(true)}
         onOpenAboutModal={() => setAboutOpen(true)}
         onOpenContactModal={() => setContactOpen(true)}
       />
@@ -111,7 +111,7 @@ function MainShop() {
           </div>
         </section>
 
-        <DynamicCatalogSection onOpenBuyModal={() => setBuyOpen(true)} />
+        <DynamicCatalogSection />
 
         <section id="nosotros" className="bg-[#F3F3EF] px-4 py-24 sm:px-8">
           <div className="mx-auto max-w-[1400px]">
@@ -174,7 +174,7 @@ function MainShop() {
 
       <AdminCMSDrawer />
       <AdminLoginModal isOpen={loginOpen} onClose={() => { setLoginOpen(false); window.history.replaceState(null, '', window.location.pathname); }} />
-      <QuickBuyModal isOpen={buyOpen} onClose={() => setBuyOpen(false)} />
+      <CartModal isOpen={cartOpen} onClose={() => setCartOpen(false)} />
       <AboutModal isOpen={aboutOpen} onClose={() => setAboutOpen(false)} />
       <ContactModal isOpen={contactOpen} onClose={() => setContactOpen(false)} />
 

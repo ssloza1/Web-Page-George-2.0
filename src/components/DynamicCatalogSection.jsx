@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Edit3, Plus, Trash2 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 
-const CategoryCard = ({ category, title, eyebrow, onOpenBuyModal, dark = false }) => {
+const CategoryCard = ({ category, title, eyebrow, dark = false }) => {
   const { products, isAdminAuth, setIsAdminOpen, addToCart, deleteProduct } = useStore();
   const [gender, setGender] = useState('hombre');
   const normalize = (value) => String(value || '')
@@ -97,15 +97,15 @@ const CategoryCard = ({ category, title, eyebrow, onOpenBuyModal, dark = false }
                   <p className="mt-2 min-h-10 text-xs leading-relaxed opacity-55">{product.description}</p>
                   <div className="mt-5 flex items-end justify-between border-t border-current/10 pt-4">
                     <div>
-                      {product.price ? (
+                      {product.price !== null && product.price !== undefined && product.price !== '' && Number.isFinite(Number(product.price)) ? (
                         <div className="flex items-baseline gap-2">
                           {product.originalPrice && <span className="text-xs opacity-50 line-through">${Number(product.originalPrice).toFixed(2)}</span>}
                           <span className="text-lg font-black">${Number(product.price).toFixed(2)}</span>
                         </div>
                       ) : <span className="text-xs font-bold">Consultar</span>}
                     </div>
-                    <button onClick={() => product.price ? addToCart(product) : onOpenBuyModal()} className="bg-black px-4 py-2.5 text-[10px] font-bold tracking-widest text-white transition-colors hover:bg-[#107C41]">
-                      AGREGAR
+                    <button onClick={() => addToCart(product)} aria-label={`Agregar ${product.name} al carrito`} className="bg-black px-4 py-2.5 text-[10px] font-bold tracking-widest text-white transition-colors hover:bg-[#107C41]">
+                      AGREGAR AL CARRITO
                     </button>
                   </div>
                 </div>
@@ -118,7 +118,7 @@ const CategoryCard = ({ category, title, eyebrow, onOpenBuyModal, dark = false }
   );
 };
 
-const DynamicCatalogCards = ({ onOpenBuyModal }) => {
+const DynamicCatalogCards = () => {
   const { categories } = useStore();
   const visibleCategories = categories.filter((category) => {
     const id = String(category.id || '').trim().toLowerCase();
@@ -133,7 +133,6 @@ const DynamicCatalogCards = ({ onOpenBuyModal }) => {
           category={category.id}
           title={String(category.name || category.id).toUpperCase()}
           eyebrow="COLECCIÓN GEORGE VARIEDADES"
-          onOpenBuyModal={onOpenBuyModal}
           dark={index % 2 === 1}
         />
       ))}
@@ -141,6 +140,4 @@ const DynamicCatalogCards = ({ onOpenBuyModal }) => {
   );
 };
 
-export const DynamicCatalogSection = ({ onOpenBuyModal }) => (
-  <DynamicCatalogCards onOpenBuyModal={onOpenBuyModal} />
-);
+export const DynamicCatalogSection = () => <DynamicCatalogCards />;
