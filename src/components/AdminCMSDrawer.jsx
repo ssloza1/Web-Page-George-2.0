@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Settings, X, Plus, Trash2, Edit3, Upload,
   Download, RotateCcw, Check, Layers, Package,
-  FileText, Palette, Info, Phone, LogOut
+  FileText, Palette, Info, Phone, LogOut, Image as ImageIcon
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { LOGO_TEXTURES } from './LogoG2';
@@ -31,7 +31,7 @@ export const AdminCMSDrawer = () => {
     addProduct, updateProduct, deleteProduct,
     updateConfig, exportJSON, resetToDefaults, showToast,
     publishChanges, cloudStatus, realtimeStatus, realtimeError, refreshCloudState,
-    publishStatus, publishError, setPublishError, isCloudConfigured,
+    publishStatus, publishError, setPublishError, isCloudConfigured, uploadMedia,
   } = useStore();
 
   const [activeTab, setActiveTab] = useState('products');
@@ -43,10 +43,19 @@ export const AdminCMSDrawer = () => {
   const [prodForm, setProdForm] = useState({
     name: '', category: 'cremas',
     basePrice: '', salePrice: '',
-    description: '', image: '', badge: '', tag: '', gender: 'hombre',
+    description: '', image: '', video: '', badge: '', tag: '', gender: 'hombre',
   });
   const [imagePreview, setImagePreview] = useState('');
   const fileInputRef = useRef(null);
+  const videoInputRef = useRef(null);
+  const backgroundInputRef = useRef(null);
+  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+  const [isUploadingBackground, setIsUploadingBackground] = useState(false);
+
+  const [backgroundForm, setBackgroundForm] = useState({
+    pageBackgroundType: config.pageBackgroundType || 'image',
+    pageBackgroundUrl: config.pageBackgroundUrl || '',
+  });
 
   // ─── Formulario Textos Hero ─────────────────────────────────────────────
   const [textForm, setTextForm] = useState({
@@ -134,6 +143,13 @@ export const AdminCMSDrawer = () => {
     });
   }, [config.contactEmail, config.contactPhone, config.contactLocation, config.contactHours, config.contactMessage, config.contactIG, config.contactFB, config.contactWA]);
 
+  useEffect(() => {
+    setBackgroundForm({
+      pageBackgroundType: config.pageBackgroundType || 'image',
+      pageBackgroundUrl: config.pageBackgroundUrl || '',
+    });
+  }, [config.pageBackgroundType, config.pageBackgroundUrl]);
+
   // ─── Imagen ─────────────────────────────────────────────────────────────
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -149,6 +165,50 @@ export const AdminCMSDrawer = () => {
     }
   };
 
+  const handleProductVideoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPublishError('');
+    setIsUploadingVideo(true);
+    try {
+      const videoUrl = await uploadMedia(file, 'products');
+      setProdForm((previous) => ({ ...previous, video: videoUrl }));
+      showToast('Video del producto subido a Supabase Storage');
+    } catch (error) {
+      setPublishError(error?.message || 'No se pudo subir el video del producto.');
+    } finally {
+      setIsUploadingVideo(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleBackgroundUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPublishError('');
+    setIsUploadingBackground(true);
+    try {
+      const backgroundUrl = await uploadMedia(file, 'backgrounds');
+      setBackgroundForm((previous) => ({ ...previous, pageBackgroundUrl: backgroundUrl }));
+      showToast('Fondo subido a Supabase Storage');
+    } catch (error) {
+      setPublishError(error?.message || 'No se pudo subir el fondo.');
+    } finally {
+      setIsUploadingBackground(false);
+      e.target.value = '';
+    }
+  };
+
+  const isAllowedMediaUrl = (value) => {
+    if (!value) return true;
+    try {
+      const url = new URL(value, window.location.origin);
+      return url.origin === window.location.origin || url.protocol === 'https:';
+    } catch {
+      return false;
+    }
+  };
+
   const handleStartEdit = (prod) => {
     setEditingId(prod.id);
     setProdForm({
@@ -156,7 +216,7 @@ export const AdminCMSDrawer = () => {
       basePrice: prod.originalPrice != null ? String(prod.originalPrice) : (prod.price != null ? String(prod.price) : ''),
       salePrice: prod.price != null ? String(prod.price) : '',
       description: prod.description,
-      image: prod.image, badge: prod.badge || '', tag: prod.tag || '', gender: prod.gender || 'hombre',
+      image: prod.image, video: prod.video || '', badge: prod.badge || '', tag: prod.tag || '', gender: prod.gender || 'hombre',
     });
     setImagePreview(prod.image);
     setActiveTab('products');
@@ -165,8 +225,9 @@ export const AdminCMSDrawer = () => {
 
   const handleCancelEdit = () => {
     setEditingId(null);
-    setProdForm({ name: '', category: 'cremas', basePrice: '', salePrice: '', description: '', image: '', badge: '', tag: '', gender: 'hombre' });
+    setProdForm({ name: '', category: 'cremas', basePrice: '', salePrice: '', description: '', image: '', video: '', badge: '', tag: '', gender: 'hombre' });
     setImagePreview('');
+    if (videoInputRef.current) videoInputRef.current.value = '';
     setIsProductModalOpen(false);
   };
 
@@ -182,6 +243,10 @@ export const AdminCMSDrawer = () => {
   const handleSaveProduct = async (e) => {
     e.preventDefault();
     if (!prodForm.name.trim()) { showToast('Ingresa el nombre del producto'); return; }
+    if (!isAllowedMediaUrl(prodForm.video.trim())) {
+      setPublishError('Usa una URL HTTPS o una ruta local para el video.');
+      return;
+    }
     setPublishError('');
     try {
       const basePrice = prodForm.basePrice !== '' && !Number.isNaN(Number(prodForm.basePrice)) ? parseFloat(prodForm.basePrice) : null;
@@ -196,6 +261,7 @@ export const AdminCMSDrawer = () => {
           : null,
         description: prodForm.description,
         image: prodForm.image || '/assets/george_223_chica_diamonds.jpg',
+        video: prodForm.video.trim() || null,
         badge: prodForm.badge, tag: prodForm.tag,
       };
       const newProductId = `prod-${Date.now()}`;
@@ -210,6 +276,24 @@ export const AdminCMSDrawer = () => {
     }
   };
 
+  const handleSaveBackground = async (e) => {
+    e.preventDefault();
+    const backgroundUrl = backgroundForm.pageBackgroundUrl.trim();
+    if (!isAllowedMediaUrl(backgroundUrl)) {
+      setPublishError('Usa una URL HTTPS o una ruta local para el fondo.');
+      return;
+    }
+
+    setPublishError('');
+    await publishChanges((current) => ({
+      config: {
+        ...current.config,
+        ...backgroundForm,
+        pageBackgroundUrl: backgroundUrl,
+      },
+    }), 'Fondo de página guardado.');
+  };
+
   if (!isAdminAuth) return null;
 
   const TABS = [
@@ -218,6 +302,7 @@ export const AdminCMSDrawer = () => {
     { id: 'texts', label: 'Portada', icon: FileText },
     { id: 'about', label: 'Nosotros', icon: Info },
     { id: 'contact', label: 'Contacto', icon: Phone },
+    { id: 'background', label: 'Fondo', icon: ImageIcon },
     { id: 'brand', label: 'Logo G2', icon: Palette },
   ];
 
@@ -427,6 +512,46 @@ export const AdminCMSDrawer = () => {
                           <div className="w-16 h-16 rounded-lg overflow-hidden border border-[#00FF88]/50 bg-black p-0.5">
                             <img src={imagePreview} alt="Preview" className="w-full h-full object-contain" />
                           </div>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] font-mono text-[#94A3B8] block mb-1">VIDEO DEL PRODUCTO (OPCIONAL)</label>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={prodForm.video}
+                            onChange={(e) => setProdForm((previous) => ({ ...previous, video: e.target.value }))}
+                            placeholder="URL de video o sube un MP4/WebM"
+                            className="min-w-0 flex-1 rounded-lg border border-white/15 bg-[#0A0D0C] px-3 py-2 text-xs text-white outline-none focus:border-[#00FF88]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => videoInputRef.current?.click()}
+                            disabled={isUploadingVideo}
+                            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#107C41] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#00A859] disabled:opacity-60"
+                          >
+                            <Upload className="h-3.5 w-3.5" />
+                            <span>{isUploadingVideo ? 'Subiendo…' : 'Subir video'}</span>
+                          </button>
+                          <input
+                            type="file"
+                            ref={videoInputRef}
+                            onChange={handleProductVideoUpload}
+                            accept="video/mp4,video/webm"
+                            className="hidden"
+                          />
+                        </div>
+                        <p className="mt-1 text-[10px] text-slate-500">MP4 o WebM, máximo 50 MB. El video no se reproducirá automáticamente.</p>
+                        {prodForm.video && (
+                          <video
+                            src={prodForm.video}
+                            controls
+                            muted
+                            playsInline
+                            preload="metadata"
+                            className="mt-3 max-h-40 w-full rounded-lg border border-white/10 bg-black"
+                          />
                         )}
                       </div>
 
@@ -693,7 +818,107 @@ export const AdminCMSDrawer = () => {
                   </form>
                 )}
 
-                {/* ══ TAB 6: LOGO G2 ══ */}
+                {/* ══ TAB 6: FONDO ══ */}
+                {activeTab === 'background' && (
+                  <form onSubmit={handleSaveBackground} className="space-y-4">
+                    <div className="rounded-xl border border-white/10 bg-[#121715] p-4">
+                      <span className="mb-2 block text-xs font-mono font-bold uppercase text-[#00FF88]">FONDO DE TODA LA PÁGINA</span>
+                      <p className="mb-4 text-xs leading-relaxed text-[#94A3B8]">
+                        Elige una imagen o un video para el fondo. El video se reproduce en silencio y en bucle mientras se recorre la página.
+                      </p>
+
+                      <label className="mb-3 block text-[11px] font-mono text-[#94A3B8]">
+                        TIPO DE FONDO
+                        <select
+                          value={backgroundForm.pageBackgroundType}
+                          onChange={(e) => setBackgroundForm((previous) => ({ ...previous, pageBackgroundType: e.target.value }))}
+                          className="mt-1 block w-full rounded-lg border border-white/15 bg-[#0A0D0C] px-3 py-2 text-xs text-white outline-none focus:border-[#00FF88]"
+                        >
+                          <option value="image">Imagen</option>
+                          <option value="video">Video en bucle</option>
+                        </select>
+                      </label>
+
+                      <label className="mb-2 block text-[11px] font-mono text-[#94A3B8]">
+                        URL DIRECTA (OPCIONAL)
+                        <input
+                          type="text"
+                          value={backgroundForm.pageBackgroundUrl}
+                          onChange={(e) => setBackgroundForm((previous) => ({ ...previous, pageBackgroundUrl: e.target.value }))}
+                          placeholder={backgroundForm.pageBackgroundType === 'video' ? 'https://.../fondo.mp4' : 'https://.../fondo.jpg'}
+                          className="mt-1 block w-full rounded-lg border border-white/15 bg-[#0A0D0C] px-3 py-2 text-xs text-white outline-none focus:border-[#00FF88]"
+                        />
+                      </label>
+
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => backgroundInputRef.current?.click()}
+                          disabled={isUploadingBackground}
+                          className="flex items-center gap-2 rounded-lg bg-[#107C41] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#00A859] disabled:opacity-60"
+                        >
+                          <Upload className="h-3.5 w-3.5" />
+                          {isUploadingBackground ? 'Subiendo archivo…' : 'Subir desde dispositivo'}
+                        </button>
+                        {backgroundForm.pageBackgroundUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setBackgroundForm((previous) => ({ ...previous, pageBackgroundUrl: '' }))}
+                            className="rounded-lg border border-white/15 px-3 py-2 text-xs text-slate-300 transition-colors hover:border-red-400/60 hover:text-red-300"
+                          >
+                            Quitar fondo
+                          </button>
+                        )}
+                        <input
+                          type="file"
+                          ref={backgroundInputRef}
+                          onChange={handleBackgroundUpload}
+                          accept={backgroundForm.pageBackgroundType === 'video'
+                            ? 'video/mp4,video/webm'
+                            : 'image/jpeg,image/png,image/webp,image/gif,image/avif'}
+                          className="hidden"
+                        />
+                      </div>
+                      <p className="mt-2 text-[10px] text-slate-500">
+                        Imágenes JPG, PNG, WebP, GIF o AVIF; videos MP4 o WebM. Máximo 50 MB.
+                      </p>
+
+                      {backgroundForm.pageBackgroundUrl && (
+                        <div className="mt-4 overflow-hidden rounded-lg border border-[#00FF88]/30 bg-black">
+                          {backgroundForm.pageBackgroundType === 'video' ? (
+                            <video
+                              src={backgroundForm.pageBackgroundUrl}
+                              controls
+                              muted
+                              playsInline
+                              preload="metadata"
+                              className="max-h-52 w-full object-contain"
+                            />
+                          ) : (
+                            <img
+                              src={backgroundForm.pageBackgroundUrl}
+                              alt="Vista previa del fondo"
+                              className="max-h-52 w-full object-contain"
+                            />
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={isUploadingBackground}
+                      className="w-full rounded-xl bg-[#107C41] py-3 text-xs font-montserrat font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#00A859] disabled:opacity-60"
+                    >
+                      Guardar fondo
+                    </button>
+                    <p className="text-[10px] leading-relaxed text-slate-500">
+                      Las cargas requieren iniciar sesión como administrador y tener aplicado el esquema de Storage de Supabase.
+                    </p>
+                  </form>
+                )}
+
+                {/* ══ TAB 7: LOGO G2 ══ */}
                 {activeTab === 'brand' && (
                   <div className="space-y-4">
                     <span className="text-xs font-mono font-bold text-[#00FF88] uppercase block">ACABADO DEL LOGO G2</span>

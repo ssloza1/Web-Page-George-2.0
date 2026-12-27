@@ -31,7 +31,24 @@ function MainShop() {
   };
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-white text-[#0A0A0A]">
+    <div className="relative isolate min-h-screen overflow-x-hidden bg-transparent text-[#0A0A0A]">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#F7F7F4]">
+        {config.pageBackgroundUrl && config.pageBackgroundType === 'video' ? (
+          <video
+            src={config.pageBackgroundUrl}
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="metadata"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        ) : config.pageBackgroundUrl ? (
+          <img src={config.pageBackgroundUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        ) : null}
+        <div className="absolute inset-0 bg-white/35" />
+      </div>
+
       {isAdminAuth && (
         <div className="fixed left-1/2 top-[74px] z-[55] -translate-x-1/2 rounded-full bg-[#107C41] px-5 py-2 text-[10px] font-black tracking-[0.16em] text-white shadow-xl">
           MODO EDICIÓN ACTIVO
@@ -45,7 +62,7 @@ function MainShop() {
       />
 
       <main>
-        <section id="inicio" className="relative min-h-[820px] overflow-hidden bg-[#F7F7F4] px-4 pb-10 pt-24 sm:px-8 sm:pt-28">
+        <section id="inicio" className="relative min-h-[820px] overflow-hidden bg-[#F7F7F4]/65 px-4 pb-10 pt-24 sm:px-8 sm:pt-28">
           <div className="mx-auto max-w-[1400px]">
             <div className="flex h-[250px] items-center justify-center sm:h-[300px]">
               <img
@@ -55,7 +72,7 @@ function MainShop() {
               />
             </div>
 
-            <div className="grid min-h-[390px] overflow-hidden rounded-none border border-black/10 bg-white shadow-[0_18px_45px_rgba(0,0,0,.08)] lg:grid-cols-[0.95fr_1.05fr]">
+            <div className="grid min-h-[390px] overflow-hidden rounded-none border border-black/10 bg-white/75 shadow-[0_18px_45px_rgba(0,0,0,.08)] lg:grid-cols-[0.95fr_1.05fr]">
               <div className="flex items-center px-6 py-10 sm:px-12 lg:px-16">
                 <div className="max-w-xl">
                   <p className="mb-6 text-[10px] font-black tracking-[0.3em] text-black/45">ESENCIA / IDENTIDAD / PRESENCIA</p>
@@ -113,7 +130,7 @@ function MainShop() {
 
         <DynamicCatalogSection />
 
-        <section id="nosotros" className="bg-[#F3F3EF] px-4 py-24 sm:px-8">
+        <section id="nosotros" className="bg-[#F3F3EF]/75 px-4 py-24 sm:px-8">
           <div className="mx-auto max-w-[1400px]">
             <p className="mb-5 text-[10px] font-bold tracking-[0.28em] text-black/45">SOBRE NOSOTROS</p>
             <div className="grid gap-12 border-t border-black/15 pt-8 md:grid-cols-3">
@@ -138,7 +155,7 @@ function MainShop() {
           </div>
         </section>
 
-        <section id="contacto" className="bg-white px-4 py-20 sm:px-8">
+        <section id="contacto" className="bg-white/75 px-4 py-20 sm:px-8">
           <div className="mx-auto flex max-w-[1400px] flex-col justify-between gap-8 border-t border-black/15 pt-8 sm:flex-row sm:items-end">
             <div>
               <p className="text-[10px] font-bold tracking-[0.28em] text-black/45">CONTACTO</p>

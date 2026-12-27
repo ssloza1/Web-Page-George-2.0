@@ -29,7 +29,7 @@ const CategoryCard = ({ category, title, eyebrow, dark = false }) => {
   const isCream = category === 'cremas';
 
   return (
-    <section id={category} className={`py-20 sm:py-28 px-4 sm:px-8 ${dark ? 'bg-[#0A0A0A] text-white scrolly-dark' : 'bg-white text-[#0A0A0A]'}`}>
+    <section id={category} className={`py-20 sm:py-28 px-4 sm:px-8 ${dark ? 'bg-[#0A0A0A]/75 text-white scrolly-dark' : 'bg-white/70 text-[#0A0A0A]'}`}>
       <div className="mx-auto max-w-[1400px]">
         <div className="mb-10 flex flex-col justify-between gap-5 border-b border-current/15 pb-6 sm:flex-row sm:items-end">
           <div>
@@ -81,9 +81,21 @@ const CategoryCard = ({ category, title, eyebrow, dark = false }) => {
         ) : (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {filtered.map((product) => (
-              <article key={product.id} className={`group border ${dark ? 'border-white/15 bg-black' : 'border-black/10 bg-white'} relative overflow-hidden`}>
-                <div className={`relative aspect-[4/5] flex items-center justify-center p-5 ${dark ? 'bg-[#111]' : 'bg-[#F6F6F4]'}`}>
-                  <img src={product.image} alt={product.name} className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-[1.04]" />
+              <article key={product.id} className={`group border ${dark ? 'border-white/15 bg-black/80' : 'border-black/10 bg-white/85'} relative overflow-hidden`}>
+                <div className={`relative aspect-[4/5] flex items-center justify-center p-5 ${dark ? 'bg-[#111]/75' : 'bg-[#F6F6F4]/80'}`}>
+                  {product.video ? (
+                    <video
+                      src={product.video}
+                      poster={product.image || undefined}
+                      controls
+                      playsInline
+                      preload="none"
+                      aria-label={`Video de ${product.name}`}
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <img src={product.image} alt={product.name} className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-[1.04]" />
+                  )}
                   {product.discount && <span className="absolute left-4 top-4 bg-black px-3 py-1 text-[9px] font-bold text-white">-{product.discount}%</span>}
                   {isAdminAuth && (
                     <div className="absolute right-3 top-3 flex gap-2">

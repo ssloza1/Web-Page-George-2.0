@@ -135,6 +135,8 @@ const DEFAULT_PRODUCTS = [
 
 // ─── Configuración por defecto — incluye datos de About y Contacto ──────────
 const DEFAULT_STORE_CONFIG = {
+  pageBackgroundType: 'image',
+  pageBackgroundUrl: '',
   heroManifesto: 'Buscando siempre dejar mi huella en el mundo, quiero empezar con un producto que es mío; algo que haga que tanto hombres como mujeres se sientan identificados, que se sientan seguros de ser ellos mismos y seguros de que aquí hay más que entregar para mi gente.',
   heroVideoUrl: '/assets/prductoentregado.mp4',
   heroVideoLabel: 'Producto Entregado — GEORGE 2.2 en manos de nuestra gente',
@@ -214,6 +216,56 @@ export const StoreProvider = ({ children }) => {
     }
     setIsAdminAuth(true);
     return true;
+  };
+
+  const uploadMedia = async (file, folder) => {
+    if (!supabase) {
+      throw new Error(supabaseConfigurationError || 'Configura Supabase para subir archivos.');
+    }
+    if (!isAdminAuth) throw new Error('Debes iniciar sesión como administrador para subir archivos.');
+    if (!['backgrounds', 'products'].includes(folder)) {
+      throw new Error('La carpeta de destino no es válida.');
+    }
+    if (!file || typeof file.size !== 'number') {
+      throw new Error('Selecciona un archivo válido.');
+    }
+    if (file.size > 50 * 1024 * 1024) {
+      throw new Error('El archivo supera el límite de 50 MB.');
+    }
+
+    const extensionByMimeType = {
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/webp': 'webp',
+      'image/gif': 'gif',
+      'image/avif': 'avif',
+      'video/mp4': 'mp4',
+      'video/webm': 'webm',
+    };
+    const extension = extensionByMimeType[file.type];
+    if (!extension) {
+      throw new Error('Formato no compatible. Usa JPG, PNG, WebP, GIF, AVIF, MP4 o WebM.');
+    }
+
+    const { data: userData, error: authError } = await supabase.auth.getUser();
+    if (authError) throw authError;
+    if (userData.user?.app_metadata?.role !== 'admin') {
+      throw new Error('La sesión no tiene permisos de administrador para subir archivos.');
+    }
+
+    const path = `${folder}/${crypto.randomUUID()}.${extension}`;
+    const { data, error } = await supabase.storage
+      .from('site-media')
+      .upload(path, file, {
+        cacheControl: '3600',
+        contentType: file.type,
+        upsert: false,
+      });
+    if (error) throw error;
+
+    const { data: publicData } = supabase.storage.from('site-media').getPublicUrl(data.path);
+    if (!publicData?.publicUrl) throw new Error('Supabase no devolvió la URL pública del archivo.');
+    return publicData.publicUrl;
   };
 
   const logoutAdmin = async () => {
@@ -533,6 +585,7 @@ export const StoreProvider = ({ children }) => {
       totalCartCount, totalCartPrice,
       isAdminOpen, setIsAdminOpen,
       isAdminAuth, loginAdmin, logoutAdmin,
+      uploadMedia,
       toastMessage, showToast,
       addCategory, deleteCategory,
       addProduct, updateProduct, deleteProduct,
