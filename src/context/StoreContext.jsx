@@ -230,9 +230,6 @@ export const StoreProvider = ({ children }) => {
     if (!file || typeof file.size !== 'number') {
       throw new Error('Selecciona un archivo válido.');
     }
-    if (folder === 'logos' && !file.type.startsWith('image/')) {
-      throw new Error('El logo debe ser un archivo de imagen.');
-    }
     if (file.size > 50 * 1024 * 1024) {
       throw new Error('El archivo supera el límite de 50 MB.');
     }
@@ -246,9 +243,27 @@ export const StoreProvider = ({ children }) => {
       'video/mp4': 'mp4',
       'video/webm': 'webm',
     };
-    const extension = extensionByMimeType[file.type];
+    const mimeTypeByExtension = {
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      png: 'image/png',
+      webp: 'image/webp',
+      gif: 'image/gif',
+      avif: 'image/avif',
+      mp4: 'video/mp4',
+      webm: 'video/webm',
+    };
+    const reportedMimeType = file.type?.toLowerCase();
+    const fileExtension = file.name?.split('.').pop()?.toLowerCase();
+    const mimeType = extensionByMimeType[reportedMimeType]
+      ? reportedMimeType
+      : mimeTypeByExtension[fileExtension];
+    const extension = extensionByMimeType[mimeType];
     if (!extension) {
       throw new Error('Formato no compatible. Usa JPG, PNG, WebP, GIF, AVIF, MP4 o WebM.');
+    }
+    if (folder === 'logos' && !mimeType.startsWith('image/')) {
+      throw new Error('El logo debe ser un archivo de imagen.');
     }
 
     const { data: userData, error: authError } = await supabase.auth.getUser();
@@ -262,7 +277,7 @@ export const StoreProvider = ({ children }) => {
       .from('site-media')
       .upload(path, file, {
         cacheControl: '3600',
-        contentType: file.type,
+        contentType: mimeType,
         upsert: false,
       });
     if (error) throw error;

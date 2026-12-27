@@ -582,7 +582,7 @@ export const AdminCMSDrawer = () => {
                             type="file"
                             ref={videoInputRef}
                             onChange={handleProductVideoUpload}
-                            accept="video/mp4,video/webm"
+                            accept="video/mp4,video/webm,.mp4,.webm"
                             className="hidden"
                           />
                         </div>
@@ -918,7 +918,7 @@ export const AdminCMSDrawer = () => {
                           ref={backgroundInputRef}
                           onChange={handleBackgroundUpload}
                           accept={backgroundForm.pageBackgroundType === 'video'
-                            ? 'video/mp4,video/webm'
+                            ? 'video/mp4,video/webm,.mp4,.webm'
                             : 'image/jpeg,image/png,image/webp,image/gif,image/avif'}
                           className="hidden"
                         />
