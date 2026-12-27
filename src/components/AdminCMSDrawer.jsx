@@ -36,7 +36,7 @@ export const AdminCMSDrawer = () => {
 
   const [activeTab, setActiveTab] = useState('products');
   const [newCatName, setNewCatName] = useState('');
- // ─── Formulario Producto ────────────────────────────────────────────────
+ 
   // ─── Formulario Producto ────────────────────────────────────────────────
   const [editingId, setEditingId] = useState(null);
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
